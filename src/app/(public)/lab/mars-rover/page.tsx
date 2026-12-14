@@ -1,5 +1,12 @@
 import { RoverFilters } from "@/components/nasa/mars-rover/RoverFilters";
 import { MaintenanceGate } from "@/components/maintenance/MaintenanceGate";
+import { pageMetadata } from "@/lib/seo";
+
+export const metadata = pageMetadata({
+  title: "Imágenes desde Marte",
+  description: "Galería de fotografías tomadas por los rovers de la NASA en Marte, filtrables por rover y cámara.",
+  path: "/lab/mars-rover",
+});
 
 export default function MarsRoverPage() {
   return (

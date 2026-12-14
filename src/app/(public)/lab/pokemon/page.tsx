@@ -1,5 +1,12 @@
 import { MaintenanceGate } from '@/components/maintenance/MaintenanceGate';
 import { PokemonList } from '@/components/pokemon/components/PokemonList';
+import { pageMetadata } from '@/lib/seo';
+
+export const metadata = pageMetadata({
+    title: 'Pokédex',
+    description: 'Pokédex interactiva con búsqueda, estadísticas y cadenas de evolución usando PokéAPI.',
+    path: '/lab/pokemon',
+});
 
 export default function PokemonPage() {
     return (
