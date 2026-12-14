@@ -1,69 +1,62 @@
-import { afterEach, vi, describe, it, expect, beforeEach } from "vitest";
-import { render, screen, waitFor } from "@testing-library/react";
-import { About } from '../../../components/sections/about';
+import { vi, describe, it, expect, beforeEach } from "vitest";
+import { render, screen } from "@testing-library/react";
+import { About } from '@/components/sections/about';
+import { getAboutHtml } from "@/lib/aboutContent";
 
-vi.mock("../../../components/ui/ScrollReveal", () => ({
+vi.mock("@/components/ui/ScrollReveal", () => ({
     ScrollReveal: ({ children }: { children: React.ReactNode }) => (<div>{children}</div>),
 }));
 
+vi.mock("@/lib/aboutContent", () => ({
+    getAboutHtml: vi.fn(),
+}));
+
+const mockGetAboutHtml = vi.mocked(getAboutHtml);
+
+// About es un Server Component async: se resuelve primero y luego se renderiza.
+const setUp = async () => {
+    render(await About());
+};
+
 describe("About Test", () => {
-    const setUp = () => {
-        render(<About />);
-    };
-
     beforeEach(() => {
-        vi.stubGlobal('fetch', vi.fn());
+        vi.clearAllMocks();
+        mockGetAboutHtml.mockResolvedValue('<p>Contenido de prueba</p>');
     });
 
-    afterEach(() => {
-        vi.restoreAllMocks();
+    it("should render About section with the remote content", async () => {
+        await setUp();
+
+        expect(screen.getByTestId("about-section")).toBeInTheDocument();
+        expect(screen.getByText("Contenido de prueba")).toBeInTheDocument();
+        expect(mockGetAboutHtml).toHaveBeenCalledTimes(1);
     });
 
-    it("should render About section", async () => {
-        vi.mocked(global.fetch).mockResolvedValue({
-            ok: true,
-            text: async () => '<p>Contenido de prueba</p>',
-        } as Response);
+    it("should render profile image", async () => {
+        await setUp();
 
-        setUp();
-
-        await waitFor(() => {
-            expect(screen.getByTestId("about-section")).toBeInTheDocument();
-            expect(screen.getByText("Contenido de prueba")).toBeInTheDocument();
-        });
+        expect(screen.getByAltText("Foto de Andrés")).toBeInTheDocument();
     });
 
-    it("should render profile image", () => {
-        vi.mocked(global.fetch).mockResolvedValue({
-            ok: true,
-            text: async () => '<p>Contenido de prueba</p>',
-        } as Response);
+    it("should render the CV download link", async () => {
+        await setUp();
 
-        setUp();
-
-        const profileImage = screen.getByAltText("Foto de Andrés");
-        expect(profileImage).toBeInTheDocument();
+        expect(screen.getByRole("link", { name: /Curriculum Vitae/i })).toHaveAttribute("rel", "noopener noreferrer");
     });
 
-    it("should render technologies badges", () => {
-        vi.mocked(global.fetch).mockResolvedValue({
-            ok: true,
-            text: async () => '<p>Contenido de prueba</p>',
-        } as Response);
-
-        setUp();
+    it("should render technologies badges", async () => {
+        await setUp();
 
         const technologies = screen.getAllByText(/React|Next\.js|TypeScript|TailwindCSS|Vitest|Unit Testing|React Testing Library|AWS|Azure|Git|SQL/i);
         expect(technologies).toHaveLength(11);
     });
 
-    it("should show a remote content error if the fetch fails", async () => {
-        vi.mocked(global.fetch).mockRejectedValue(new Error('network'));
+    it("should show a remote content error if the content is not available", async () => {
+        mockGetAboutHtml.mockResolvedValue(null);
 
-        setUp();
+        await setUp();
 
-        await waitFor(() => {
-            expect(screen.getByText(/Ocurrió un error nuestro/i)).toBeInTheDocument();
-        });
+        expect(screen.getByText(/Ocurrió un error nuestro/i)).toBeInTheDocument();
+        expect(screen.queryByText("Contenido de prueba")).not.toBeInTheDocument();
     });
 });

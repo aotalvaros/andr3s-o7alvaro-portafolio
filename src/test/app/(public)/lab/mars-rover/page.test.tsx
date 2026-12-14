@@ -43,6 +43,17 @@ describe("Test MarsRoverPage Component", () => {
     expect(screen.queryByTestId("rover-filters")).not.toBeInTheDocument();
   });
 
+  it("Should show the maintenance module if the status request fails", () => {
+    mockUseMaintenance.mockReturnValue({ isInMaintenance: false, isAplicationInMaintenance: false, maintenanceData: undefined, isFetched: true,
+      isInitialLoading: false,
+      isError: true,
+      error: new Error("network")
+    });
+    render(<MarsRoverPage />);
+    expect(screen.getByTestId("maintenance-module")).toBeInTheDocument();
+    expect(screen.queryByTestId("rover-filters")).not.toBeInTheDocument();
+  });
+
   it("Should show the RoverFilters if isInMaintenance is false", () => {
     mockUseMaintenance.mockReturnValue({ isInMaintenance: false, isAplicationInMaintenance: false, maintenanceData: undefined, isFetched: false,
       isInitialLoading: true,

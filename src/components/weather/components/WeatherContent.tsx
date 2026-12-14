@@ -1,3 +1,5 @@
+"use client";
+
 import { CustomSearch } from "@/components/ui/CustomSearch";
 import {
   AlertCircle,

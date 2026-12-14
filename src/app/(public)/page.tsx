@@ -1,5 +1,3 @@
-'use client'
-
 import { ContactForm } from '@/components/contact/ContactForm'
 import { About } from '@/components/sections/about'
 import { Hero } from '@/components/sections/hero'

@@ -1,13 +1,8 @@
-"use client";
-
-import { useEffect, useState } from "react";
-
 import { ScrollReveal } from "../ui/ScrollReveal";
 import { Badge } from "../ui/badge";
 import { getRandomColor } from "@/utils/randomColor";
 import { FallbackImage } from '../layout/FallbackImage';
-
-const ABOUT_HTML_URL = "https://s6s2oxgnpnutegmr.public.blob.vercel-storage.com/Texto/sobreMi.html";
+import { getAboutHtml } from "@/lib/aboutContent";
 
 const TECH_STACKS = {
   coreStack: ["React", "Next.js", "TypeScript", "TailwindCSS"],
@@ -15,38 +10,11 @@ const TECH_STACKS = {
   infrastructureAndData: ["AWS", "Azure", "Git", "SQL"],
 } as const;
 
+const ABOUT_ERROR_MESSAGE = "¡Ups! Ocurrió un error nuestro, la información aún no está disponible, por favor intente más tarde.";
+
 interface TechSectionProps {
   title: string;
   technologies: readonly string[];
-}
-
-function sanitizeAndNormalizeHtml(rawHtml: string): string {
-  const parser = new DOMParser();
-  const doc = parser.parseFromString(rawHtml, "text/html");
-
-  doc.querySelectorAll("script").forEach((element) => element.remove());
-
-  doc.querySelectorAll("*").forEach((element) => {
-    for (const attr of Array.from(element.attributes)) {
-      const attrName = attr.name.toLowerCase();
-      const attrValue = attr.value.trim().toLowerCase();
-
-      if (attrName.startsWith("on")) {
-        element.removeAttribute(attr.name);
-      }
-
-      if ((attrName === "href" || attrName === "src") && attrValue.startsWith("javascript:")) {
-        element.removeAttribute(attr.name);
-      }
-    }
-
-    if (element.hasAttribute("classname")) {
-      element.setAttribute("class", element.getAttribute("classname") ?? "");
-      element.removeAttribute("classname");
-    }
-  });
-
-  return doc.body.innerHTML.replace(/\{\s*" "\s*\}/g, " ");
 }
 
 function TechSection({ title, technologies }: Readonly<TechSectionProps>) {
@@ -69,45 +37,9 @@ function TechSection({ title, technologies }: Readonly<TechSectionProps>) {
   );
 }
 
-export function About() {
-  const [aboutHtml, setAboutHtml] = useState<string>("");
-  const [isLoadingAboutHtml, setIsLoadingAboutHtml] = useState(true);
-  const [aboutHtmlError, setAboutHtmlError] = useState<string | null>(null);
-
-  useEffect(() => {
-    const controller = new AbortController();
-
-    async function loadAboutHtml() {
-      try {
-        setIsLoadingAboutHtml(true);
-        setAboutHtmlError(null);
-
-        const response = await fetch(ABOUT_HTML_URL, {
-          cache: "no-store",
-          signal: controller.signal,
-        });
-
-        if (!response.ok) {
-          throw new Error("No se pudo obtener el HTML remoto.");
-        }
-
-        const html = await response.text();
-        setAboutHtml(sanitizeAndNormalizeHtml(html));
-      } catch (error) {
-        if ((error as Error).name === "AbortError") {
-          return;
-        }
-
-        setAboutHtmlError("¡Ups! Ocurrió un error nuestro, la información aún no está disponible, por favor intente más tarde.");
-      } finally {
-        setIsLoadingAboutHtml(false);
-      }
-    }
-
-    loadAboutHtml();
-
-    return () => controller.abort();
-  }, []);
+// Server Component: el HTML de "Sobre mí" se obtiene y sanitiza en el servidor (ISR).
+export async function About() {
+  const aboutHtml = await getAboutHtml();
 
   return (
     <section id="about" className="py-20 bg-muted/30" data-testid="about-section">
@@ -133,7 +65,7 @@ export function About() {
               {/* Etiqueta de Descarga */}
               <div className="absolute bottom-6 left-1/2 -translate-x-1/2 w-[90%]">
                 <a 
-                  href="https://s6s2oxgnpnutegmr.public.blob.vercel-storage.com/cv/ANDRES%20OTALVARO%20SANCHEZ%20_CV_ATS_4.pdf" 
+                  href="https://s6s2oxgnpnutegmr.public.blob.vercel-storage.com/cv/ANDRES%20OTALVARO%20SANCHEZ%20_CV_ATS_6.pdf" 
                   target="_blank"
                   rel="noopener noreferrer"
                   download 
@@ -159,20 +91,14 @@ export function About() {
           <ScrollReveal delay={400} className="h-full">
             <div className="space-y-2">
               <div className="rounded-2xl border border-border bg-background/80 p-4">
-                {isLoadingAboutHtml ? (
-                  <p className="text-sm text-muted-foreground">Cargando contenido...</p>
-                ) : null}
-
-                {aboutHtmlError ? (
-                  <p className="text-fluid-sm text-red-500">{aboutHtmlError}</p>
-                ) : null}
-
-                {!isLoadingAboutHtml && !aboutHtmlError ? (
+                {aboutHtml === null ? (
+                  <p className="text-fluid-sm text-red-500">{ABOUT_ERROR_MESSAGE}</p>
+                ) : (
                   <div
                     className="space-y-3 text-sm leading-relaxed text-foreground"
                     dangerouslySetInnerHTML={{ __html: aboutHtml }}
                   />
-                ) : null}
+                )}
               </div>
                
               <div className="flex flex-col gap-3 pt-2">
