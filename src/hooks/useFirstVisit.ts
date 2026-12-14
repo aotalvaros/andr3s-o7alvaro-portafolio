@@ -33,7 +33,9 @@ import { useCallback, useEffect, useState } from "react"
  * - Tours guiados de la interfaz
  */
 export function useFirstVisit() {
-  const [isFirstVisit, setIsFirstVisit] = useState<boolean>(true)
+  // null = aún no se sabe (render del servidor / antes de montar). Evita mostrar
+  // contenido solo-cliente durante la hidratación.
+  const [isFirstVisit, setIsFirstVisit] = useState<boolean | null>(null)
 
   useEffect(() => {
     // Verificar si existe la key 'has-visited' en localStorage
