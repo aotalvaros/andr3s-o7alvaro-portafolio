@@ -1,12 +1,14 @@
 import { App } from "@/app/(public)/App";
 import { useMaintenance } from "@/components/maintenance/hooks/useMaintenance";
 import { useThemeStore } from "@/store/themeStore";
+import { useFirstVisit } from "@/hooks/useFirstVisit";
 import { describe, it, expect, beforeEach } from "vitest";
 import React from "react";
 import { render, screen, fireEvent } from "@testing-library/react";
 
 vi.mock("@/components/maintenance/hooks/useMaintenance");
 vi.mock("@/store/themeStore");
+vi.mock("@/hooks/useFirstVisit");
 
 vi.mock("@/app/LoaderOverlay", () => ({
     LoaderOverlay: () => <div data-testid="loader-overlay">Cargando...</div>,
@@ -39,10 +41,10 @@ vi.mock("@/components/layout/navbar/navbar.components", () => ({
 }));
 
 vi.mock("@/components/ui/spaceLoading", () => ({
-    SpaceLoading: ({ isLoading }: { isLoading?: boolean }) => (
-        <div data-testid="space-loading" data-loading={isLoading}>
+    SpaceLoading: ({ isLoading, onLoadingComplete }: { isLoading?: boolean; onLoadingComplete?: () => void }) => (
+        <button data-testid="space-loading" data-loading={isLoading} onClick={onLoadingComplete}>
             Space Loading
-        </div>
+        </button>
     ),
 }));
 
@@ -52,12 +54,17 @@ vi.mock("@/components/ui/BackToTop", () => ({
 
 const mockUseMaintenance = vi.mocked(useMaintenance);
 const mockUseThemeStore = vi.mocked(useThemeStore);
+const mockUseFirstVisit = vi.mocked(useFirstVisit);
+const markAsVisited = vi.fn();
 
 describe("App Component", () => {
 
     beforeEach(() => {
         vi.clearAllMocks();
-        
+
+        // Por defecto: visita repetida (sin intro)
+        mockUseFirstVisit.mockReturnValue({ isFirstVisit: false, markAsVisited });
+
         // ✅ Setup default mocks
         mockUseThemeStore.mockImplementation((selector) =>
             selector({ isDarkMode: false, toggleTheme: vi.fn() })
@@ -75,7 +82,7 @@ describe("App Component", () => {
     });
 
     describe("Loading States", () => {
-        it("Should render SpaceLoading when isFetched is false", () => {
+        it("Should render content without waiting for the maintenance request", () => {
             mockUseMaintenance.mockReturnValue({
                 isAplicationInMaintenance: false,
                 isInMaintenance: false,
@@ -87,27 +94,45 @@ describe("App Component", () => {
             });
 
             render(<App>contenido</App>);
-            
-            expect(screen.getByTestId("space-loading")).toBeInTheDocument();
-            expect(screen.queryByText("contenido")).not.toBeInTheDocument();
-            expect(screen.queryByTestId("navbar")).not.toBeInTheDocument();
+
+            expect(screen.getByText("contenido")).toBeInTheDocument();
+            expect(screen.getByTestId("navbar")).toBeInTheDocument();
+            expect(screen.queryByTestId("space-loading")).not.toBeInTheDocument();
+        });
+    });
+
+    describe("First visit intro", () => {
+        it("Should show SpaceLoading over the content on the first visit", () => {
+            mockUseFirstVisit.mockReturnValue({ isFirstVisit: true, markAsVisited });
+
+            render(<App>contenido</App>);
+
+            const intro = screen.getByTestId("space-loading");
+            expect(intro).toHaveAttribute("data-loading", "false");
+            expect(screen.getByText("contenido")).toBeInTheDocument();
         });
 
-        it("Should pass correct props to SpaceLoading", () => {
-            mockUseMaintenance.mockReturnValue({
-                isAplicationInMaintenance: false,
-                isInMaintenance: false,
-                maintenanceData: undefined,
-                isFetched: false,
-                isInitialLoading: true,
-                isError: false,
-                error: null
-            });
+        it("Should mark the visit when the intro finishes", () => {
+            mockUseFirstVisit.mockReturnValue({ isFirstVisit: true, markAsVisited });
 
             render(<App>contenido</App>);
-            
-            const spaceLoading = screen.getByTestId("space-loading");
-            expect(spaceLoading).toHaveAttribute("data-loading", "true");
+            fireEvent.click(screen.getByTestId("space-loading"));
+
+            expect(markAsVisited).toHaveBeenCalledTimes(1);
+        });
+
+        it("Should not show the intro while the visit state is unknown (server render)", () => {
+            mockUseFirstVisit.mockReturnValue({ isFirstVisit: null, markAsVisited });
+
+            render(<App>contenido</App>);
+
+            expect(screen.queryByTestId("space-loading")).not.toBeInTheDocument();
+        });
+
+        it("Should not show the intro on repeated visits", () => {
+            render(<App>contenido</App>);
+
+            expect(screen.queryByTestId("space-loading")).not.toBeInTheDocument();
         });
     });
 
@@ -324,26 +349,13 @@ describe("App Component", () => {
     });
 
     describe("State Transitions", () => {
-        it("Should transition correctly from loading to normal state", () => {
+        it("Should switch to the maintenance screen when it arrives after the first paint", () => {
             const { rerender } = render(<App>contenido</App>);
-            
-            // Initially loading
+            expect(screen.getByText("contenido")).toBeInTheDocument();
+
+            // Llega el estado (fetch o socket): aplicación en mantenimiento
             mockUseMaintenance.mockReturnValue({
-                isAplicationInMaintenance: false,
-                isInMaintenance: false,
-                maintenanceData: undefined,
-                isFetched: true,
-                isInitialLoading: true,
-                isError: false,
-                error: null
-            });
-            
-            rerender(<App>contenido</App>);
-            expect(screen.getByTestId("space-loading")).toBeInTheDocument();
-            
-            // Then loaded
-            mockUseMaintenance.mockReturnValue({
-                isAplicationInMaintenance: false,
+                isAplicationInMaintenance: true,
                 isInMaintenance: false,
                 maintenanceData: undefined,
                 isFetched: true,
@@ -351,10 +363,9 @@ describe("App Component", () => {
                 isError: false,
                 error: null
             });
-            
+
             rerender(<App>contenido</App>);
-            expect(screen.queryByTestId("space-loading")).not.toBeInTheDocument();
-            expect(screen.getByText("contenido")).toBeInTheDocument();
+            expect(screen.queryByText("contenido")).not.toBeInTheDocument();
         });
 
         it("Should handle theme transitions correctly", () => {

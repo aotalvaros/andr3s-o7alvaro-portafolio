@@ -11,7 +11,33 @@ interface SpaceLoadingProps {
   hasError?: boolean
 }
 
+// Posiciones aleatorias de la decoración. Se calculan una sola vez al montar: si se
+// recalculan en cada render (la barra re-renderiza cada 50 ms) los puntos saltan
+// de lugar y generan desplazamientos de diseño (CLS).
+function createDecorations() {
+  return {
+    stars: Array.from({ length: 50 }, () => ({
+      left: `${getSecureRandomInRange(0, 100)}%`,
+      top: `${getSecureRandomInRange(0, 100)}%`,
+      animationDelay: `${getSecureRandomInRange(0, 3)}s`,
+      opacity: getSecureRandomInRange(0.3, 1),
+    })),
+    shootingStars: Array.from({ length: 3 }, (_, i) => ({
+      left: `${getSecureRandomInRange(0, 100)}%`,
+      top: `${getSecureRandomInRange(0, 50)}%`,
+      animationDelay: `${i * 3}s`,
+    })),
+    particles: Array.from({ length: 8 }, () => ({
+      left: `${20 + getSecureRandomInRange(0, 60)}%`,
+      top: `${30 + getSecureRandomInRange(0, 40)}%`,
+      animationDelay: `${getSecureRandomInRange(0, 2)}s`,
+      animationDuration: `${3 + getSecureRandomInRange(0, 2)}s`,
+    })),
+  }
+}
+
 export function SpaceLoading({ isLoading = true, onLoadingComplete, shouldShow = true, hasError = false }: Readonly<SpaceLoadingProps>) {
+  const [decorations] = useState(createDecorations)
   const [progress, setProgress] = useState(0)
   const [isComplete, setIsComplete] = useState(false)
   const progressRef = useRef(0) // Mantener el progreso actual sin causar re-renders
@@ -126,30 +152,21 @@ export function SpaceLoading({ isLoading = true, onLoadingComplete, shouldShow =
       }`}
     >
       <div className="absolute inset-0 overflow-hidden">
-        {Array.from({ length: 50 }, (_, i) => (
+        {decorations.stars.map((style, i) => (
           <div
             key={`star-${i}`}
             className="absolute w-1 h-1 bg-white rounded-full animate-twinkle"
-            style={{
-              left: `${getSecureRandomInRange(0, 100)}%`,
-              top: `${getSecureRandomInRange(0, 100)}%`,
-              animationDelay: `${getSecureRandomInRange(0, 3)}s`,
-              opacity: getSecureRandomInRange(0.3, 1),
-            }}
+            style={style}
           />
         ))}
       </div>
 
       <div className="absolute inset-0 overflow-hidden">
-        {Array.from({ length: 3 }, (_, i) => (
+        {decorations.shootingStars.map((style, i) => (
           <div
             key={`shooting-star-${i}`}
             className="absolute w-1 h-1 bg-white rounded-full animate-shooting-star"
-            style={{
-              left: `${getSecureRandomInRange(0, 100)}%`,
-              top: `${getSecureRandomInRange(0, 50)}%`,
-              animationDelay: `${i * 3}s`,
-            }}
+            style={style}
           />
         ))}
       </div>
@@ -232,16 +249,11 @@ export function SpaceLoading({ isLoading = true, onLoadingComplete, shouldShow =
         </div>
 
         <div className="absolute inset-0 pointer-events-none">
-          {Array.from({ length: 8 }, (_, i) => (
+          {decorations.particles.map((style, i) => (
             <div
               key={`particle-${i}`}
               className="absolute w-2 h-2 bg-blue-400/30 rounded-full animate-float-particle"
-              style={{
-                left: `${20 + getSecureRandomInRange(0, 60)}%`,
-                top: `${30 + getSecureRandomInRange(0, 40)}%`,
-                animationDelay: `${getSecureRandomInRange(0, 2)}s`,
-                animationDuration: `${3 + getSecureRandomInRange(0, 2)}s`,
-              }}
+              style={style}
             />
           ))}
         </div>

@@ -1,18 +1,6 @@
-'use client';
+import { redirect } from 'next/navigation';
 
-import { useEffect } from 'react';
-import { useRouter } from 'next/navigation';
-
+// /lab no tiene contenido propio: redirige al inicio desde el servidor.
 export default function LabPage() {
-  const router = useRouter();
-
-  useEffect(() => {
-    router.replace('/');
-  }, [router]);
-
-  return (
-    <div className="flex items-center justify-center min-h-screen">
-      <div className="text-lg">Redirigiendo...</div>
-    </div>
-  );
+  redirect('/');
 }

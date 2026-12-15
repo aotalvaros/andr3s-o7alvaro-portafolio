@@ -9,15 +9,6 @@ vi.mock("@/components/nasa/AsteroidList", () => ({
 
 vi.mock("@/components/maintenance/hooks/useMaintenance");
 
-vi.mock("@/components/maintenance/ModuleInMaintenance", () => ({
-  __esModule: true,
-  default: ({ moduleName }: { moduleName: string }) => (
-    <div data-testid="maintenance-module">
-      Módulo en mantenimiento: {moduleName}
-    </div>
-  ),
-}));
-
 vi.mock("next/dynamic", () => ({
   __esModule: true,
   default: () => {
@@ -28,33 +19,44 @@ vi.mock("next/dynamic", () => ({
 
 const mockUseMaintenance = vi.mocked(useMaintenance);
 
+const maintenanceState = (overrides: Partial<ReturnType<typeof useMaintenance>> = {}) => ({
+  isInMaintenance: false,
+  isAplicationInMaintenance: false,
+  maintenanceData: undefined,
+  isFetched: true,
+  isInitialLoading: false,
+  isError: false,
+  error: null,
+  ...overrides,
+});
+
 describe("Test LaboratorioPage Component", () => {
   beforeEach(() => {
     vi.clearAllMocks();
   });
 
   it("Should show the maintenance module if isInMaintenance is true", () => {
-    mockUseMaintenance.mockReturnValue({ isInMaintenance: true, isAplicationInMaintenance: false, maintenanceData: undefined, isLoading: false });
+    mockUseMaintenance.mockReturnValue(maintenanceState({ isInMaintenance: true }));
     render(<LaboratorioPage />);
     expect(screen.getByTestId("maintenance-module")).toBeInTheDocument();
     expect(screen.queryByTestId("asteroid-list")).not.toBeInTheDocument();
   });
 
+  it("Should show the maintenance module if the status request fails", () => {
+    mockUseMaintenance.mockReturnValue(maintenanceState({ isError: true }));
+    render(<LaboratorioPage />);
+    expect(screen.getByTestId("maintenance-module")).toBeInTheDocument();
+  });
+
   it("Should show the asteroid list if isInMaintenance is false", () => {
-    mockUseMaintenance.mockReturnValue({ isInMaintenance: false, isAplicationInMaintenance: false, maintenanceData: undefined, isLoading: false });
+    mockUseMaintenance.mockReturnValue(maintenanceState());
     render(<LaboratorioPage />);
     expect(screen.getByTestId("asteroid-list")).toBeInTheDocument();
     expect(screen.queryByTestId("maintenance-module")).not.toBeInTheDocument();
   });
 
-  it("Should render the loading component while the dynamic maintenance module is loading", async () => {
-    mockUseMaintenance.mockReturnValue({ isInMaintenance: false, isAplicationInMaintenance: false, maintenanceData: undefined, isLoading: true });
-    render(<LaboratorioPage />);
-    expect(screen.queryByText("Cargando...")).not.toBeInTheDocument();
-  });
-
   it("Should render the main correctly when not in maintenance", () => {
-    mockUseMaintenance.mockReturnValue({ isInMaintenance: false, isAplicationInMaintenance: false, maintenanceData: undefined, isLoading: false });
+    mockUseMaintenance.mockReturnValue(maintenanceState());
     render(<LaboratorioPage />);
     expect(screen.getByRole("main")).toBeInTheDocument();
   });

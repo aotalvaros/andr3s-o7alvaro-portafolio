@@ -1,24 +1,19 @@
-'use client'
+import { MaintenanceGate } from '@/components/maintenance/MaintenanceGate';
+import { PokemonList } from '@/components/pokemon/components/PokemonList';
+import { pageMetadata } from '@/lib/seo';
 
-import { useMaintenance } from '@/components/maintenance/hooks/useMaintenance';
-import dynamic from 'next/dynamic';
-import { PokemonList }  from '@/components/pokemon/components/PokemonList';
-
-const ModuleInMaintenance = dynamic(() => import('@/components/maintenance/ModuleInMaintenance'), {
-  loading: () => <div>Cargando...</div>,
+export const metadata = pageMetadata({
+    title: 'Pokédex',
+    description: 'Pokédex interactiva con búsqueda, estadísticas y cadenas de evolución usando PokéAPI.',
+    path: '/lab/pokemon',
 });
 
 export default function PokemonPage() {
-
-    const { isInMaintenance } = useMaintenance();
-
-    if (isInMaintenance) {
-        return (<ModuleInMaintenance moduleName="Pokemon" />)
-    }
-
     return (
-        <main className="py-24 px-4 mx-2 md:mx-8">
-            <PokemonList/>
-        </main>
+        <MaintenanceGate moduleName="Pokemon">
+            <main className="py-24 px-4 mx-2 md:mx-8">
+                <PokemonList/>
+            </main>
+        </MaintenanceGate>
     )
 }

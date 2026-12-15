@@ -12,6 +12,7 @@ import { Moon, Sun } from "lucide-react";
 import { FallbackImage } from '@/components/layout/FallbackImage';
 import { useDynamicIcon } from "@/hooks/useDynamicIcon";
 import { DEFAULT_ICON } from '@/config/iconMappings';
+import { useFirstVisit } from "@/hooks/useFirstVisit";
 
 const ModuleInMaintenance = dynamic(
   () => import("@/components/maintenance/ModuleInMaintenance"),
@@ -21,29 +22,12 @@ const ModuleInMaintenance = dynamic(
 );
 
 export const App = ({ children }: { readonly children: React.ReactNode }) => {
-  const { 
-    isAplicationInMaintenance, 
-    isInitialLoading,
-    isFetched,
-    isError
-  } = useMaintenance();
+  const { isAplicationInMaintenance } = useMaintenance();
+  const { isFirstVisit, markAsVisited } = useFirstVisit();
 
   const isDarkMode = useThemeStore((state) => state.isDarkMode);
   const toggleTheme = useThemeStore((state) => state.toggleTheme);
   const { currentIcon } = useDynamicIcon();
-
-  // Mostrar SpaceLoading mientras no se haya completado el fetch inicial O si está cargando y no ha habido error
-  const shouldShowLoading = !isFetched || (isInitialLoading && !isError);
-
-  if (shouldShowLoading) {
-    return (
-      <SpaceLoading 
-        isLoading={isInitialLoading} 
-        hasError={isError}
-        shouldShow={true}
-      />
-    );
-  }
 
   if (isAplicationInMaintenance) {
     return (
@@ -53,6 +37,8 @@ export const App = ({ children }: { readonly children: React.ReactNode }) => {
 
   return (
     <Fragment>
+      {/* Intro solo en la primera visita; no bloquea el contenido renderizado en el servidor */}
+      {isFirstVisit && <SpaceLoading isLoading={false} onLoadingComplete={markAsVisited} />}
       <LoaderOverlay />
       <Navbar />
       <FloatingActionButton 

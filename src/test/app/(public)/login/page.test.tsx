@@ -6,6 +6,12 @@ vi.mock('@/components/auth/LoginForm', () => ({
   LoginForm: () => <div data-testid="login-form">Login Form</div>,
 }));
 
+vi.mock('@/components/auth/PublicRoute', () => ({
+  default: ({ children }: { children: React.ReactNode }) => (
+    <div data-testid="public-route">{children}</div>
+  ),
+}));
+
 const setLoadingMock = vi.fn();
 vi.mock('@/store/loadingStore', () => ({
   useLoadingStore: (selector: (store: { setLoading: typeof setLoadingMock }) => unknown) => selector({ setLoading: setLoadingMock }),
@@ -19,6 +25,11 @@ describe("LoginPage Component", () => {
   it("should render the LoginForm component", () => {
     render(<LoginPage />);
     expect(screen.getByTestId("login-form")).toBeInTheDocument();
+  });
+
+  it("should wrap the form with PublicRoute (redirects to /admin when logged in)", () => {
+    render(<LoginPage />);
+    expect(screen.getByTestId("public-route")).toContainElement(screen.getByTestId("login-form"));
   });
 
   it("should call setLoading(false) on mount", () => {

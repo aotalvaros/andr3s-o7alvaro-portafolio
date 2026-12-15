@@ -1,29 +1,19 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
 import { useThemeStore } from "@/store/themeStore";
 
 export function ThemeProvider({children}: { readonly children: React.ReactNode }) {
   const isDarkMode = useThemeStore((state) => state.isDarkMode);
-  const [mounted, setMounted] = useState(false);
 
   useEffect(() => {
-    setMounted(true);
-  }, []);
-
-  useEffect(() => {
-    if (!mounted) return;
-
     if (isDarkMode) {
       document.body.classList.add("dark");
     } else {
       document.body.classList.remove("dark");
     }
-  }, [isDarkMode, mounted]);
+  }, [isDarkMode]);
 
-  if (!mounted) {
-    return null;
-  }
-
+  // Siempre renderiza children para que el servidor genere el HTML completo.
   return <>{children}</>;
 }

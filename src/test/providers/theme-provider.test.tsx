@@ -2,6 +2,7 @@
 import React from "react";
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
+import { renderToString } from "react-dom/server";
 import { ThemeProvider } from "@/providers/theme-provider";
 import { useThemeStore } from "@/store/themeStore";
 
@@ -32,6 +33,18 @@ describe("ThemeProvider", () => {
       </ThemeProvider>
     );
     expect(await screen.findByTestId("child")).toBeInTheDocument();
+  });
+
+  it("renders children on the server (no mount gate)", () => {
+    vi.mocked(useThemeStore).mockImplementation(
+      (selector: any) => selector({ isDarkMode: false, toggleTheme: vi.fn() })
+    );
+    const html = renderToString(
+      <ThemeProvider>
+        <div>Server Child</div>
+      </ThemeProvider>
+    );
+    expect(html).toContain("Server Child");
   });
 
   it("adds dark class when isDarkMode=true after mount", async () => {

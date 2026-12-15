@@ -1,26 +1,19 @@
-"use client";
-
-import { useMaintenance } from "@/components/maintenance/hooks/useMaintenance";
+import { MaintenanceGate } from "@/components/maintenance/MaintenanceGate";
 import { WeatherContent } from "@/components/weather/components/WeatherContent";
-import dynamic from "next/dynamic";
+import { pageMetadata } from "@/lib/seo";
 
-const ModuleInMaintenance = dynamic(
-  () => import("@/components/maintenance/ModuleInMaintenance"),
-  {
-    loading: () => <div>Cargando...</div>,
-  }
-);
+export const metadata = pageMetadata({
+  title: "Weather Dashboard",
+  description: "Clima actual, pronóstico por horas y calidad del aire de cualquier ciudad con la API de OpenWeather.",
+  path: "/lab/weather",
+});
 
 export default function WeatherPage() {
-  const { isInMaintenance } = useMaintenance();
-
-  if (isInMaintenance) {
-    return <ModuleInMaintenance moduleName="Weather" />;
-  }
-
   return (
-    <main className="pt-20">
-      <WeatherContent />
-    </main>
+    <MaintenanceGate moduleName="Weather">
+      <main className="pt-20">
+        <WeatherContent />
+      </main>
+    </MaintenanceGate>
   );
 }

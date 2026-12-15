@@ -7,14 +7,39 @@ import { ToastMessage } from '@/components/ui/ToastMessageComponent'
 import { Toaster } from 'sonner'
 import { ThemeProvider } from '@/providers/theme-provider'
 import { Analytics } from "@vercel/analytics/next"
+import { SITE, SITE_URL } from '@/constants/site.constants'
 
 const inter = Inter({ subsets: ["latin"], display: "swap" })
 
 export const metadata: Metadata= {
-  title: 'Portafolio | Andrés Dev',
-  description: 'Desarrollador Frontend especializado en React y Next.js',
+  metadataBase: new URL(SITE_URL),
+  title: {
+    default: `${SITE.name} | Desarrollador Frontend`,
+    template: `%s | ${SITE.name}`,
+  },
+  description: SITE.description,
+  authors: [{ name: SITE.name, url: SITE_URL }],
+  creator: SITE.name,
   icons: {
-    icon: "/favicon.png", 
+    icon: "/favicon.png",
+  },
+  // La imagen OG la genera app/opengraph-image.tsx (Next la agrega automáticamente).
+  openGraph: {
+    type: 'website',
+    locale: 'es_CO',
+    url: '/',
+    siteName: SITE.name,
+    title: `${SITE.name} | Desarrollador Frontend`,
+    description: SITE.description,
+  },
+  twitter: {
+    card: 'summary_large_image',
+    title: `${SITE.name} | Desarrollador Frontend`,
+    description: SITE.description,
+  },
+  robots: {
+    index: true,
+    follow: true,
   },
   keywords: [
     'Andres',
