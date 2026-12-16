@@ -420,7 +420,7 @@ describe("Test AdminSidebar component", () => {
 
         expect(mockOnViewChange).toHaveBeenCalledWith('overview')
 
-        rerender(<AdminSidebar {...defaultProps} isOpen={false} />, { wrapper: createWrapper() })
+        rerender(<AdminSidebar {...defaultProps} isOpen={false} />)
 
         fireEvent.click(overviewButton)
 

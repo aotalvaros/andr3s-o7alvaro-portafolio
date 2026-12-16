@@ -2,22 +2,50 @@
 import { usePokemonModal } from '@/components/pokemon/hooks/usePokemonModal';
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { act, renderHook } from "@testing-library/react";
-import { IPokemon, IEvolutionchain } from '@/services/pokemon/models/pokemon.interface';
+import {
+  IPokemon,
+  IEvolutionchain,
+  IPokemonV2Pokemonstat,
+  PokemonV2Pokemonsprite,
+} from '@/services/pokemon/models/pokemon.interface';
 
 // Mock data
-const mockPokemonSprites = [
-  {
-    id: 1,
-    sprites: JSON.stringify({
-      front_default: 'https://example.com/pichu.png',
-      other: {
-        'official-artwork': {
-          front_default: 'https://example.com/pichu-artwork.png',
-        },
-      },
-    }),
+const createSprite = (front_default: string): PokemonV2Pokemonsprite => ({
+  sprites: {
+    front_default,
+    front_shiny: '',
+    back_default: '',
+    back_shiny: '',
+    back_female: null,
+    front_female: null,
+    back_shiny_female: null,
+    front_shiny_female: null,
   },
-];
+});
+
+const createSpecies = (
+  id: number,
+  name: string,
+  description: string,
+  stats: IPokemonV2Pokemonstat[]
+): IEvolutionchain => ({
+  id,
+  name,
+  pokemon_v2_pokemons: [
+    {
+      id,
+      name,
+      pokemon_v2_pokemonsprites: [createSprite(`https://example.com/${name}.png`)],
+      pokemon_v2_pokemonspecy: {
+        pokemon_v2_pokemonspeciesflavortexts: [{ flavor_text: description }],
+        pokemon_v2_evolutionchain: { pokemon_v2_pokemonspecies: [] },
+      },
+      pokemon_v2_pokemonstats: stats,
+    },
+  ],
+});
+
+const mockPokemonSprites = [createSprite('https://example.com/pichu.png')];
 
 const mockPokemonStats = [
   { base_stat: 20, pokemon_v2_stat: { name: 'hp' } },
@@ -28,102 +56,34 @@ const mockPokemonStats = [
   { base_stat: 60, pokemon_v2_stat: { name: 'speed' } },
 ];
 
-const mockPichuSpecies: IEvolutionchain = {
-  id: 172,
-  name: 'pichu',
-  pokemon_v2_pokemons: [
-    {
-      id: 172,
-      name: 'pichu',
-      height: 3,
-      weight: 20,
-      pokemon_v2_pokemonsprites: mockPokemonSprites,
-      pokemon_v2_pokemonspecy: {
-        id: 172,
-        name: 'pichu',
-        pokemon_v2_pokemonspeciesflavortexts: [
-          {
-            flavor_text: 'A baby Pokémon that is small and vulnerable.',
-            pokemon_v2_language: { name: 'en' },
-          },
-        ],
-      },
-      pokemon_v2_pokemonstats: mockPokemonStats,
-    },
-  ],
-};
+const mockPichuSpecies = createSpecies(
+  172,
+  'pichu',
+  'A baby Pokémon that is small and vulnerable.',
+  mockPokemonStats
+);
 
-const mockPikachuSpecies: IEvolutionchain = {
-  id: 25,
-  name: 'pikachu',
-  pokemon_v2_pokemons: [
-    {
-      id: 25,
-      name: 'pikachu',
-      height: 4,
-      weight: 60,
-      pokemon_v2_pokemonsprites: [
-        {
-          id: 2,
-          sprites: JSON.stringify({
-            front_default: 'https://example.com/pikachu.png',
-          }),
-        },
-      ],
-      pokemon_v2_pokemonspecy: {
-        id: 25,
-        name: 'pikachu',
-        pokemon_v2_pokemonspeciesflavortexts: [
-          {
-            flavor_text: 'When several of these Pokémon gather, their electricity could build and cause lightning storms.',
-            pokemon_v2_language: { name: 'en' },
-          },
-        ],
-      },
-      pokemon_v2_pokemonstats: [
-        { base_stat: 35, pokemon_v2_stat: { name: 'hp' } },
-        { base_stat: 55, pokemon_v2_stat: { name: 'attack' } },
-        { base_stat: 40, pokemon_v2_stat: { name: 'defense' } },
-      ],
-    },
-  ],
-};
+const mockPikachuSpecies = createSpecies(
+  25,
+  'pikachu',
+  'When several of these Pokémon gather, their electricity could build and cause lightning storms.',
+  [
+    { base_stat: 35, pokemon_v2_stat: { name: 'hp' } },
+    { base_stat: 55, pokemon_v2_stat: { name: 'attack' } },
+    { base_stat: 40, pokemon_v2_stat: { name: 'defense' } },
+  ]
+);
 
-const mockRaichuSpecies: IEvolutionchain = {
-  id: 26,
-  name: 'raichu',
-  pokemon_v2_pokemons: [
-    {
-      id: 26,
-      name: 'raichu',
-      height: 8,
-      weight: 300,
-      pokemon_v2_pokemonsprites: [
-        {
-          id: 3,
-          sprites: JSON.stringify({
-            front_default: 'https://example.com/raichu.png',
-          }),
-        },
-      ],
-      pokemon_v2_pokemonspecy: {
-        id: 26,
-        name: 'raichu',
-        pokemon_v2_pokemonspeciesflavortexts: [
-          {
-            flavor_text: 'Its long tail serves as a ground to protect itself from its own high-voltage power.',
-            pokemon_v2_language: { name: 'en' },
-          },
-        ],
-      },
-      pokemon_v2_pokemonstats: [
-        { base_stat: 60, pokemon_v2_stat: { name: 'hp' } },
-        { base_stat: 90, pokemon_v2_stat: { name: 'attack' } },
-        { base_stat: 55, pokemon_v2_stat: { name: 'defense' } },
-      ],
-    },
-  ],
-};
+const mockRaichuSpecies = createSpecies(
+  26,
+  'raichu',
+  'Its long tail serves as a ground to protect itself from its own high-voltage power.',
+  [
+    { base_stat: 60, pokemon_v2_stat: { name: 'hp' } },
+    { base_stat: 90, pokemon_v2_stat: { name: 'attack' } },
+    { base_stat: 55, pokemon_v2_stat: { name: 'defense' } },
+  ]
+);
 
 const mockPokemon: IPokemon = {
   id: 25,
@@ -132,32 +92,18 @@ const mockPokemon: IPokemon = {
   weight: 60,
   pokemon_v2_pokemonsprites: mockPokemonSprites,
   pokemon_v2_pokemonspecy: {
-    id: 25,
-    name: 'pikachu',
     pokemon_v2_evolutionchain: {
-      id: 10,
       pokemon_v2_pokemonspecies: [
         mockPichuSpecies,
         mockPikachuSpecies,
         mockRaichuSpecies,
       ],
     },
-    pokemon_v2_pokemonspeciesflavortexts: [
-      {
-        flavor_text: 'Test description',
-        pokemon_v2_language: { name: 'en' },
-      },
-    ],
+    pokemon_v2_pokemonspeciesflavortexts: [{ flavor_text: 'Test description' }],
   },
   pokemon_v2_pokemonstats: mockPokemonStats,
-  pokemon_v2_pokemontypes: [
-    {
-      pokemon_v2_type: {
-        id: 13,
-        name: 'electric',
-      },
-    },
-  ],
+  pokemon_v2_pokemontypes: [{ pokemon_v2_type: { name: 'electric' } }],
+  pokemon_v2_pokemonmoves: [],
 };
 
 describe('usePokemonModal', () => {
@@ -239,7 +185,6 @@ describe('usePokemonModal', () => {
         pokemon_v2_pokemonspecy: {
           ...mockPokemon.pokemon_v2_pokemonspecy!,
           pokemon_v2_evolutionchain: {
-            id: 10,
             pokemon_v2_pokemonspecies: [
               mockRaichuSpecies, // ID 26
               mockPichuSpecies,  // ID 172
@@ -262,7 +207,6 @@ describe('usePokemonModal', () => {
         pokemon_v2_pokemonspecy: {
           ...mockPokemon.pokemon_v2_pokemonspecy!,
           pokemon_v2_evolutionchain: {
-            id: 1,
             pokemon_v2_pokemonspecies: [mockPikachuSpecies],
           },
         },
@@ -280,7 +224,6 @@ describe('usePokemonModal', () => {
         pokemon_v2_pokemonspecy: {
           ...mockPokemon.pokemon_v2_pokemonspecy!,
           pokemon_v2_evolutionchain: {
-            id: 1,
             pokemon_v2_pokemonspecies: [],
           },
         },

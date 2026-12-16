@@ -3,6 +3,7 @@ import { render, screen, waitFor } from '@testing-library/react'
 import ProtectedRoute from '@/components/auth/ProtectedRoute'
 import { useAuth } from '@/hooks/useAuth'
 import { useRouter } from 'next/navigation'
+import type { User } from '@/core/domain/entities/User'
 
 // Mock hooks
 vi.mock("@/hooks/useAuth");
@@ -20,14 +21,18 @@ describe("ProtectedRoute", () => {
     back: vi.fn(),
     forward: vi.fn(),
     prefetch: vi.fn(),
+    bfcacheId: "test-bfcache-id",
   };
 
-  const mockUser = {
+  const mockUser: User = {
+    _id: "user-1",
     email: "test@example.com",
     role: "admin",
     name: "Test User",
-    iat: 1234567890,
-    exp: 9999999999,
+    avatar: "",
+    phone: "",
+    createdAt: "2024-01-01T00:00:00.000Z",
+    updatedAt: "2024-01-01T00:00:00.000Z",
   };
 
   beforeEach(() => {
@@ -522,7 +527,8 @@ describe("ProtectedRoute", () => {
 
       mockUseAuth.mockReturnValue({
         isAuthenticated: true,
-        user: partialUser,
+        // Usuario incompleto a propósito: simula datos parciales del backend
+        user: partialUser as unknown as User,
         isLoading: false,
         isInitialized: true,
         clearAuth: vi.fn(),

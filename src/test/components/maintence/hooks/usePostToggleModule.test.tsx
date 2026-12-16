@@ -41,6 +41,7 @@ describe("usePostToggleModule", () => {
       status: true,
     },
     message: "Module toggled successfully",
+    status: "success",
   };
 
   beforeEach(() => {
@@ -104,6 +105,7 @@ describe("usePostToggleModule", () => {
         mockToggleModule.mockResolvedValue({
           message: "Success",
           data: { moduleName: moduleName, status: true },
+          status: "success",
         });
 
         const { Wrapper } = createWrapper();
