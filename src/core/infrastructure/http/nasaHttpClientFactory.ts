@@ -14,7 +14,8 @@ export function createNasaHttpClient(): HttpClient {
   const notificationService = new ToastNotificationService(useToastMessageStore.getState()?.setParams);
 
   const config: HttpConfig = {
-    baseURL: 'https://api.nasa.gov',
+    // Proxy propio: la clave de la NASA solo existe en el servidor
+    baseURL: '/api/nasa',
     timeout: 60000
   };
 

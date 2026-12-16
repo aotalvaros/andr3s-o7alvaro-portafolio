@@ -5,6 +5,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { ReactNode } from "react";
+import type { IPokemon } from "@/services/pokemon/models/pokemon.interface";
 
 // ──────────── MOCKS ────────────
 vi.mock('@/services/pokemon/pokeApi.service');
@@ -34,12 +35,14 @@ const createMockPokemon = (id: number, name: string): IPokemon => ({
   pokemon_v2_pokemonsprites: [
     {
       sprites: {
-        other: {
-          'official-artwork': {
-            front_default: `https://example.com/${name}.png`,
-          },
-        },
         front_default: `https://example.com/${name}-front.png`,
+        front_shiny: '',
+        back_default: '',
+        back_shiny: '',
+        back_female: null,
+        front_female: null,
+        back_shiny_female: null,
+        front_shiny_female: null,
       },
     },
   ],
@@ -58,14 +61,10 @@ const createMockPokemon = (id: number, name: string): IPokemon => ({
       },
     ],
     pokemon_v2_evolutionchain: {
-      pokemon_v2_pokemonspecies: [
-        {
-          id,
-          name,
-        },
-      ],
+      pokemon_v2_pokemonspecies: [],
     },
   },
+  pokemon_v2_pokemonmoves: [],
 });
 
 const mockPokemonList = [
@@ -96,11 +95,6 @@ const createWrapper = () => {
         retry: false,
         gcTime: 0,
       },
-    },
-    logger: {
-      log: () => {},
-      warn: () => {},
-      error: () => {},
     },
   });
 
@@ -672,7 +666,8 @@ describe('usePokeApi', () => {
       const query = cache.find({ queryKey: ['paginatedSearchByName', '', 1] });
       
       // staleTime is set to 1000 * 60 = 60000ms
-      expect(query?.options.staleTime).toBe(60000);
+      // staleTime no está en el tipo QueryOptions, pero sí en las opciones en tiempo de ejecución
+      expect((query?.options as { staleTime?: number } | undefined)?.staleTime).toBe(60000);
     });
 
     it('should not refetch on window focus', async () => {
@@ -703,11 +698,6 @@ describe('usePokeApi', () => {
             retry: 3,
             retryDelay: 0,
           },
-        },
-        logger: {
-          log: () => {},
-          warn: () => {},
-          error: () => {},
         },
       });
 
@@ -935,11 +925,6 @@ describe('usePokeApi', () => {
             retry: 2,
             retryDelay: 0,
           },
-        },
-        logger: {
-          log: () => {},
-          warn: () => {},
-          error: () => {},
         },
       });
 

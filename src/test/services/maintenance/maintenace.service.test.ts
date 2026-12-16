@@ -4,6 +4,14 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import { httpClient } from '@/core/infrastructure/http/httpClientFactory';
 import { MaintenanceResponseStatus } from '../../../services/maintenance/models/maintenaceResponseStatus.interface';
 
+// Campos obligatorios del módulo que estas pruebas no evalúan
+const MODULE_DEFAULTS = {
+  isBlocked: false,
+  lastModifiedAt: '2024-01-01T00:00:00Z',
+  lastModifiedBy: { _id: 'admin1', name: 'Admin', email: 'admin@example.com' },
+  category: 'lab',
+};
+
 // Mock httpClient factory
 vi.mock('@/core/infrastructure/http/httpClientFactory', () => ({
   httpClient: {
@@ -32,8 +40,8 @@ describe('Maintenance Status Service', () => {
     it('should fetch maintenance status successfully', async () => {
       const mockResponse: MaintenanceResponseStatus = {
         data: [
-          { _id: '1', name: 'Module A', isActive: true, __v:0, moduleName:'ModuleA' },
-          { _id: '2', name: 'Module B', isActive: false, __v:0, moduleName:'ModuleB' }
+          { _id: '1', name: 'Module A', isActive: true, __v:0, moduleName:'ModuleA', ...MODULE_DEFAULTS },
+          { _id: '2', name: 'Module B', isActive: false, __v:0, moduleName:'ModuleB', ...MODULE_DEFAULTS }
         ],
         status: 'success',
         cache: true
@@ -121,9 +129,9 @@ describe('Maintenance Status Service', () => {
     it('should return response with multiple modules', async () => {
       const mockResponse: MaintenanceResponseStatus = {
         data: [
-          { _id: '1', name: 'Auth', isActive: true, __v:0, moduleName:'Auth' },
-          { _id: '2', name: 'Payments', isActive: true, __v:0, moduleName:'Payments' },
-          { _id: '3', name: 'Reports', isActive: false, __v:0, moduleName:'Reports' }
+          { _id: '1', name: 'Auth', isActive: true, __v:0, moduleName:'Auth', ...MODULE_DEFAULTS },
+          { _id: '2', name: 'Payments', isActive: true, __v:0, moduleName:'Payments', ...MODULE_DEFAULTS },
+          { _id: '3', name: 'Reports', isActive: false, __v:0, moduleName:'Reports', ...MODULE_DEFAULTS }
         ],
         status: 'success',
         cache: true
@@ -139,7 +147,7 @@ describe('Maintenance Status Service', () => {
 
     it('should handle cached responses', async () => {
       const mockResponse: MaintenanceResponseStatus = {
-        data: [{ _id: '1', name: 'Module', isActive: true, __v:0, moduleName:'Module' }],
+        data: [{ _id: '1', name: 'Module', isActive: true, __v:0, moduleName:'Module', ...MODULE_DEFAULTS }],
         status: 'success',
         cache: true
       };
@@ -153,7 +161,7 @@ describe('Maintenance Status Service', () => {
 
     it('should handle non-cached responses', async () => {
       const mockResponse: MaintenanceResponseStatus = {
-        data: [{ _id: '1', name: 'Module', isActive: true, __v:0, moduleName:'Module' }],
+        data: [{ _id: '1', name: 'Module', isActive: true, __v:0, moduleName:'Module', ...MODULE_DEFAULTS }],
         status: 'success',
         cache: false
       };
@@ -289,7 +297,7 @@ describe('Maintenance Status Service', () => {
 
     it('should be called with generic type MaintenanceResponseStatus', async () => {
       const mockResponse: MaintenanceResponseStatus = {
-        data: [{ _id: '1', name: 'Test', isActive: true, __v:0, moduleName:'Test' }],
+        data: [{ _id: '1', name: 'Test', isActive: true, __v:0, moduleName:'Test', ...MODULE_DEFAULTS }],
         status: 'success',
         cache: true
       };
@@ -349,7 +357,7 @@ describe('Maintenance Status Service', () => {
 
     it('should be safe for background polling', async () => {
       const mockResponse: MaintenanceResponseStatus = {
-        data: [{ _id: '1', name: 'Service', isActive: true, __v:0, moduleName:'Service' }],
+        data: [{ _id: '1', name: 'Service', isActive: true, __v:0, moduleName:'Service', ...MODULE_DEFAULTS }],
         status: 'success',
         cache: true
       };
@@ -419,7 +427,8 @@ describe('Maintenance Status Service', () => {
         name: `Module ${i}`,
         isActive: i % 2 === 0,
         __v: 0,
-        moduleName: `Module${i}`
+        moduleName: `Module${i}`,
+        ...MODULE_DEFAULTS,
       }));
 
       const mockResponse: MaintenanceResponseStatus = {

@@ -117,6 +117,50 @@ describe('UserProfile', () => {
     expect(screen.getByDisplayValue('3101234567')).toBeInTheDocument();
   });
 
+  it('should fill the profile form when the user arrives after the first render', () => {
+    const { rerender } = renderComponent(null as never, true);
+    const client = new QueryClient();
+
+    // Llega el usuario (por ejemplo, termina la consulta del perfil)
+    vi.mocked(useAuth).mockReturnValue({
+      user: mockUser,
+      isLoading: false,
+      isAuthenticated: true,
+      isInitialized: true,
+      clearAuth: vi.fn(),
+    });
+    rerender(
+      <QueryClientProvider client={client}>
+        <UserProfile />
+      </QueryClientProvider>
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: /Editar perfil/i }));
+    expect(screen.getByLabelText(/Nombre completo/i)).toHaveValue('Andrés Otalvaro');
+    expect(screen.getByLabelText(/Teléfono/i)).toHaveValue('3101234567');
+  });
+
+  it('should refresh the form when the profile changes (e.g. after saving)', () => {
+    const { rerender } = renderComponent();
+    const client = new QueryClient();
+
+    vi.mocked(useAuth).mockReturnValue({
+      user: { ...mockUser, name: 'Nombre Nuevo' },
+      isLoading: false,
+      isAuthenticated: true,
+      isInitialized: true,
+      clearAuth: vi.fn(),
+    });
+    rerender(
+      <QueryClientProvider client={client}>
+        <UserProfile />
+      </QueryClientProvider>
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: /Editar perfil/i }));
+    expect(screen.getByLabelText(/Nombre completo/i)).toHaveValue('Nombre Nuevo');
+  });
+
   it('should show an error when the password confirmation does not match', () => {
     renderComponent();
 

@@ -26,9 +26,10 @@ vi.mock('@/components/sections/admin/components/AvatarDropdown', () => ({
 
 const createWrapper = () => {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  return ({ children }: { children: ReactNode }) => (
+  const Wrapper = ({ children }: { children: ReactNode }) => (
     <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
   );
+  return Wrapper;
 };
 
 describe("Test AdminSidebar component", () => {
@@ -420,7 +421,7 @@ describe("Test AdminSidebar component", () => {
 
         expect(mockOnViewChange).toHaveBeenCalledWith('overview')
 
-        rerender(<AdminSidebar {...defaultProps} isOpen={false} />, { wrapper: createWrapper() })
+        rerender(<AdminSidebar {...defaultProps} isOpen={false} />)
 
         fireEvent.click(overviewButton)
 

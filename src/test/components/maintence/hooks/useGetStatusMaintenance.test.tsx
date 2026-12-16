@@ -46,6 +46,7 @@ const mockMaintenanceData: MaintenanceResponseStatus = {
       __v: 0,
       _id: '1',
       name: 'Module 1',
+      category: 'lab',
     },
     {
       isActive: false,
@@ -60,6 +61,7 @@ const mockMaintenanceData: MaintenanceResponseStatus = {
       __v: 0,
       _id: '2',
       name: 'Module 2',
+      category: 'lab',
     },
   ],
   status: 'success',
@@ -133,6 +135,7 @@ describe('useGetStatusMaintenance', () => {
             __v: 0,
             _id: '1',
             name: 'Module 1',
+            category: 'lab',
           },
           {
             isActive: false,
@@ -147,6 +150,7 @@ describe('useGetStatusMaintenance', () => {
             __v: 0,
             _id: '2',
             name: 'Module 2',
+            category: 'lab',
           },
         ],
         status: 'success',
@@ -181,6 +185,7 @@ describe('useGetStatusMaintenance', () => {
             __v: 0,
             _id: '1',
             name: 'Module 1',
+            category: 'lab',
           },
           {
             isActive: true,
@@ -195,6 +200,7 @@ describe('useGetStatusMaintenance', () => {
             __v: 0,
             _id: '2',
             name: 'Module 2',
+            category: 'lab',
           },
         ],
         status: 'success',
@@ -368,6 +374,7 @@ describe('useGetStatusMaintenance', () => {
             __v: 0,
             _id: '3',
             name: 'Module 3',
+            category: 'lab',
           },
         ],
         status: 'success',
@@ -400,6 +407,7 @@ describe('useGetStatusMaintenance', () => {
         __v: 0,
         _id: `${i}`,
         name: `Module ${i}`,
+        category: 'lab',
       }))
 
       mockGetMaintenanceStatus.mockResolvedValue({

@@ -14,9 +14,6 @@ export default function AdminLayout({ children }: { readonly children: React.Rea
                 &copy; {new Date().getFullYear()} Todos los derechos reservados.
                 Desarrollado por Andrés Otalvaro
               </p>
-              <p className="text-sm text-(var(--primary))" data-testid="footer-construction">
-                Portafolio en construcción
-              </p>
             </div>
           </div>
         </footer>

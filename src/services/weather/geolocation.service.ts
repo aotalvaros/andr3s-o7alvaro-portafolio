@@ -4,7 +4,7 @@ import { WEATHER_CONFIG } from "./constants/weatherConfig";
 export async function searchCities(query: string): Promise<CitySearchResult[]> {
   if (query.length < 2) return []
 
-  const response = await fetch(`${WEATHER_CONFIG.GEO_URL}/direct?q=${encodeURIComponent(query)}&limit=5&appid=${WEATHER_CONFIG.API_KEY}`)
+  const response = await fetch(`${WEATHER_CONFIG.API_URL}/geo?q=${encodeURIComponent(query)}`)
 
   if (!response.ok) {
     throw new Error("Failed to search cities")

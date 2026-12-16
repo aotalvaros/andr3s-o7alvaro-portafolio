@@ -7,8 +7,8 @@ export async function getOneCallWeather(lat: number, lon: number): Promise<OneCa
   // One Call 3.0 requires paid subscription, so we'll aggregate free APIs
   try {
     const [currentRes, forecastRes] = await Promise.all([
-      fetch(`${WEATHER_CONFIG.BASE_URL}/weather?lat=${lat}&lon=${lon}&units=metric&lang=sp&appid=${WEATHER_CONFIG.API_KEY}`),
-      fetch(`${WEATHER_CONFIG.BASE_URL}/forecast?lat=${lat}&lon=${lon}&units=metric&lang=sp&appid=${WEATHER_CONFIG.API_KEY}`),
+      fetch(`${WEATHER_CONFIG.API_URL}/weather?lat=${lat}&lon=${lon}`),
+      fetch(`${WEATHER_CONFIG.API_URL}/forecast?lat=${lat}&lon=${lon}`),
     ])
 
     if (!currentRes.ok || !forecastRes.ok ) {

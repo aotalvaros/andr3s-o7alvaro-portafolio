@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-explicit-any -- props de componentes simulados */
 import { ModuleFilters } from '../../../../../components/sections/admin/modules/components/ModuleFilters';
 import { render, screen, fireEvent, act } from '@testing-library/react';
 import userEvent from "@testing-library/user-event";

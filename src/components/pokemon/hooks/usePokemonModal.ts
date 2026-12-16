@@ -1,29 +1,24 @@
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { PokemonModalProps } from "../interfaces/PokemonModalProps.interface";
 import { IEvolutionchain, IPokemon } from "@/services/pokemon/models/pokemon.interface";
+
+// Cadena de evolución ordenada por id (copia: no muta la prop).
+const buildEvolutionChain = (pokemon: IPokemon): IEvolutionchain[] =>
+    [...(pokemon.pokemon_v2_pokemonspecy?.pokemon_v2_evolutionchain?.pokemon_v2_pokemonspecies ?? [])]
+        .sort((a, b) => a.id - b.id);
 
 export const usePokemonModal = ({ pokemon }: PokemonModalProps) => {
 
     const imageContainerRef = useRef<HTMLDivElement>(null);
-    const [evolutionChain, setEvolutionChain] = useState<IEvolutionchain[]>([]);
+    // Se calcula una sola vez, al montar, igual que antes hacía el efecto.
+    const [evolutionChain] = useState<IEvolutionchain[]>(() => buildEvolutionChain(pokemon));
     const [currentPokemon, setCurrentPokemon] = useState<IPokemon>(pokemon)
 
     const [originalPokemon] = useState<IPokemon>(pokemon)
-    const [currentEvolutionIndex, setCurrentEvolutionIndex] = useState(0)
+    const [currentEvolutionIndex, setCurrentEvolutionIndex] = useState(
+        () => evolutionChain.findIndex((species) => species.name === pokemon.name)
+    )
     const [isEvolving, setIsEvolving] = useState(false)
-
-    useEffect(() => {
-        const chain: IEvolutionchain[] = [];
-        //Primero organizalo de mayor a menor por el id y luego extrae las especies
-        pokemon.pokemon_v2_pokemonspecy?.pokemon_v2_evolutionchain?.pokemon_v2_pokemonspecies
-            .sort((a, b) => a.id - b.id)
-            .forEach((species) => {
-                chain.push(species);
-            });
-        setEvolutionChain(chain);
-        setCurrentEvolutionIndex(chain.findIndex((name) => name.name === pokemon.name))
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [])
 
     const handleEvolve = async () => {
         if (currentEvolutionIndex >= evolutionChain.length - 1) return

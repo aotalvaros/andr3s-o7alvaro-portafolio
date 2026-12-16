@@ -199,7 +199,7 @@ describe("App Component", () => {
         it("Should render footer with correct content", () => {
             render(<App>contenido</App>);
             
-            expect(screen.getByText(/portafolio en construcción/i)).toBeInTheDocument();
+            expect(screen.getByText("© 2026 Andrés Otalvaro")).toBeInTheDocument();
             expect(screen.getByText("andr3s.o7alvaro@gmail.com")).toBeInTheDocument();
         });
 

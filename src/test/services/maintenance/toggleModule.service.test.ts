@@ -30,6 +30,7 @@ describe('Toggle Module Service', () => {
       };
 
       const mockResponse: ToggleModuleResponse = {
+        status: 'success',
         message: 'Module toggled successfully',
         data: mockRequest
       };
@@ -53,6 +54,7 @@ describe('Toggle Module Service', () => {
       };
 
       const mockResponse: ToggleModuleResponse = {
+        status: 'success',
         message: 'Module activated',
         data: activateRequest
       };
@@ -72,6 +74,7 @@ describe('Toggle Module Service', () => {
       };
 
       const mockResponse: ToggleModuleResponse = {
+        status: 'success',
         message: 'Module deactivated',
         data: deactivateRequest
       };
@@ -130,6 +133,7 @@ describe('Toggle Module Service', () => {
       };
 
       const expectedResponse: ToggleModuleResponse = {
+        status: 'success',
         message: 'Operation completed',
         data: request
       };
@@ -151,6 +155,7 @@ describe('Toggle Module Service', () => {
       };
 
       const mockResponse: ToggleModuleResponse = {
+        status: 'success',
         message: 'Success',
         data: request
       };
@@ -358,6 +363,7 @@ describe('Toggle Module Service', () => {
       };
 
       const typedResponse: ToggleModuleResponse = {
+        status: 'success',
         message: 'Typed response',
         data: request
       };

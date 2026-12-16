@@ -3,7 +3,7 @@ import { describe, it, expect, vi, beforeEach, type Mock } from 'vitest';
 
 vi.mock('../../../services/weather/constants/weatherConfig', () => ({
   WEATHER_CONFIG: {
-    API_KEY: 'test-api-key',
+    API_URL: '/api/weather',
   },
 }))
 
@@ -38,8 +38,7 @@ describe('getAirQuality Service', () => {
 
 
     expect(fetchMock).toHaveBeenCalledWith(
-      `https://api.openweathermap.org/data/2.5/air_pollution?lat=${lat}&lon=${lon}&lang=es&appid=test-api-key`,
-      { next: { revalidate: 3600 } }
+      `/api/weather/air_pollution?lat=${lat}&lon=${lon}`
     )
   })
 

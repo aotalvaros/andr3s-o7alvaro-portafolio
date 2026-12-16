@@ -38,12 +38,15 @@ function createDecorations() {
 
 export function SpaceLoading({ isLoading = true, onLoadingComplete, shouldShow = true, hasError = false }: Readonly<SpaceLoadingProps>) {
   const [decorations] = useState(createDecorations)
-  const [progress, setProgress] = useState(0)
-  const [isComplete, setIsComplete] = useState(false)
+  const [loadingProgress, setLoadingProgress] = useState(0)
+  const [loadingComplete, setLoadingComplete] = useState(false)
+  // Con error se completa de inmediato
+  const progress = hasError ? 100 : loadingProgress
+  const isComplete = hasError || loadingComplete
   const progressRef = useRef(0) // Mantener el progreso actual sin causar re-renders
 
   const handleLoadingComplete = () => {
-    setIsComplete(true)
+    setLoadingComplete(true)
     setTimeout(() => {
       onLoadingComplete?.()
     }, 800)
@@ -53,19 +56,19 @@ export function SpaceLoading({ isLoading = true, onLoadingComplete, shouldShow =
   useEffect(() => {
     let interval: NodeJS.Timeout | null = null
 
-    // Caso 1: Error - completar inmediatamente
+    // Caso 1: Error - completar inmediatamente. El 100% y el estado completado
+    // se derivan de `hasError` al renderizar; aquí solo se avisa al terminar el fade.
     if (hasError) {
-      setProgress(100)
       progressRef.current = 100
-      handleLoadingComplete()
-      return
+      const timeout = setTimeout(() => onLoadingComplete?.(), 800)
+      return () => clearTimeout(timeout)
     }
 
     // Caso 2: Carga completada - llegar al 100% suavemente
     if (!isLoading) {
       // Completar el progreso restante suavemente
       interval = setInterval(() => {
-        setProgress(() => {
+        setLoadingProgress(() => {
           const newProgress = Math.min(progressRef.current + 2, 100)
           progressRef.current = newProgress
           
@@ -85,7 +88,7 @@ export function SpaceLoading({ isLoading = true, onLoadingComplete, shouldShow =
 
     // Caso 3: Mientras está cargando - progresar hasta 95%, luego volver a 60-65%
     interval = setInterval(() => {
-      setProgress(() => {
+      setLoadingProgress(() => {
         const currentProgress = progressRef.current
 
         // Si llegamos a 95% y aún está cargando, volver a 60-85%
@@ -132,7 +135,7 @@ export function SpaceLoading({ isLoading = true, onLoadingComplete, shouldShow =
     const timeout = setTimeout(() => {
       if (isLoading && progressRef.current < 100) {
         console.warn('SpaceLoading: Timeout alcanzado, forzando completado')
-        setProgress(100)
+        setLoadingProgress(100)
         progressRef.current = 100
         handleLoadingComplete()
       }

@@ -277,5 +277,70 @@ describe("useAuth", () => {
       expect(mockDeleteCookie).toHaveBeenCalledWith("refreshToken");
       expect(window.localStorage.removeItem).toHaveBeenCalledWith("token");
     });
+
+    it("should clear the user in every component that uses the hook", async () => {
+      mockGetCookie.mockReturnValue(mockValidToken);
+      mockJwtDecode.mockReturnValue(mockValidDecoded as any);
+      mockGetUserProfile.mockResolvedValue(mockUserProfile as any);
+      const wrapper = createWrapper();
+
+      const header = renderHook(() => useAuth(), { wrapper });
+      const sidebar = renderHook(() => useAuth(), { wrapper });
+      await waitFor(() => {
+        expect(header.result.current.user).not.toBeNull();
+        expect(sidebar.result.current.user).not.toBeNull();
+      });
+
+      act(() => {
+        header.result.current.clearAuth();
+      });
+
+      await waitFor(() => {
+        expect(sidebar.result.current.user).toBeNull();
+      });
+    });
+  });
+
+  describe("Session changes", () => {
+    it("should fetch the profile again after logging in with a new token", async () => {
+      const wrapper = createWrapper();
+      // Primero un token vencido
+      mockGetCookie.mockReturnValue("expired.token");
+      mockJwtDecode.mockReturnValue({ exp: Math.floor(Date.now() / 1000) - 100 } as any);
+      const first = renderHook(() => useAuth(), { wrapper });
+      await waitFor(() => expect(first.result.current.isLoading).toBe(false));
+      expect(first.result.current.user).toBeNull();
+      first.unmount();
+
+      // Luego inicia sesión con un token nuevo y válido
+      mockGetCookie.mockReturnValue("new.valid.token");
+      mockJwtDecode.mockReturnValue(mockValidDecoded as any);
+      mockGetUserProfile.mockResolvedValue(mockUserProfile as any);
+      const second = renderHook(() => useAuth(), { wrapper });
+
+      await waitFor(() => expect(second.result.current.user).toEqual(mockUserProfile));
+      expect(mockGetUserProfile).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe("Server render", () => {
+    it("should not read tokens and should report not initialized on the server", async () => {
+      const { renderToString } = await import("react-dom/server");
+      const { createElement } = await import("react");
+      mockGetCookie.mockReturnValue(mockValidToken);
+      let snapshot: ReturnType<typeof useAuth> | undefined;
+      const Probe = () => {
+        snapshot = useAuth();
+        return null;
+      };
+      const queryClient = new QueryClient();
+
+      renderToString(createElement(QueryClientProvider, { client: queryClient }, createElement(Probe)));
+
+      expect(snapshot?.isInitialized).toBe(false);
+      expect(snapshot?.isLoading).toBe(true);
+      expect(snapshot?.user).toBeNull();
+      expect(mockGetCookie).not.toHaveBeenCalled();
+    });
   });
 });

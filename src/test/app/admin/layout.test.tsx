@@ -26,9 +26,9 @@ describe("Test AdminLayout component", () => {
         expect(developerInfo).toHaveTextContent(`© ${new Date().getFullYear()} Todos los derechos reservados. Desarrollado por Andrés Otalvaro`);
     });
 
-    it("renders construction information in footer", () => {
+    it("shows the copyright notice only once in footer", () => {
         render(<AdminLayout><div>Test Child</div></AdminLayout>);
-        const constructionInfo = screen.getByTestId("footer-construction");
-        expect(constructionInfo).toHaveTextContent("Portafolio en construcción");
+        expect(screen.getAllByText(/©/)).toHaveLength(1);
+        expect(screen.queryByTestId("footer-construction")).not.toBeInTheDocument();
     });
 });

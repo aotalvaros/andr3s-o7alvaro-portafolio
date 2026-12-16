@@ -13,7 +13,6 @@ interface ModuleFiltersProps {
 }
 
 export function ModuleFilters({ 
-  searchTerm, 
   categoryFilter, 
   textExamples, 
   categories,
