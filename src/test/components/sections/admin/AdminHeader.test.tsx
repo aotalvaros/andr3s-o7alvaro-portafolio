@@ -78,7 +78,7 @@ describe("AdminHeader Component", () => {
         });
 
         it('should show Wifi icon when socket is online', () => {
-            const { container } = render(<AdminHeader />);
+            render(<AdminHeader />);
             
             const badge = screen.getByText('Socket conectado').closest('.gap-1');
             expect(badge).toBeInTheDocument();
@@ -119,7 +119,7 @@ describe("AdminHeader Component", () => {
         });
 
         it('should show WifiOff icon when socket is offline', () => {
-            const { container } = render(<AdminHeader />);
+            render(<AdminHeader />);
             
             const badge = screen.getByText('Desconectado').closest('.gap-1');
             expect(badge).toBeInTheDocument();
@@ -237,7 +237,7 @@ describe("AdminHeader Component", () => {
         });
 
         it('should contain Bell icon', () => {
-            const { container } = render(<AdminHeader />);
+            render(<AdminHeader />);
             
             const notificationsButton = screen.getByTestId('notifications-button');
             const bellIcon = notificationsButton.querySelector('svg');

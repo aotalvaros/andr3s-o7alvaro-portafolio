@@ -10,39 +10,36 @@ import Image from 'next/image';
 
 export function AsteroidList() {
     const [asteroids, setAsteroids] = useState<any[]>([]);
-    const [pageInfo, setPageInfo] = useState({
-        current: 0,
-        total: 0,
-    });
+    const [page, setPage] = useState(0);
+    const [totalPages, setTotalPages] = useState(0);
     const [selectedId, setSelectedId] = useState<string | null>(null);
     const [selectedDetail, setSelectedDetail] = useState<any | null>(null);
 
     const skeletonCount = 8;
     const skeletons = Array.from({ length: skeletonCount }, (_, index) => index);
 
-   const loadAsteroids = async (page = 0) => {
-        const data: any = await fetchAsteroids(page);
-        setAsteroids(data.near_earth_objects);
-        setPageInfo({
-            current: data.page.number,
-            total: data.page.total_pages,
+    // `active` descarta respuestas de una página anterior si el usuario cambia rápido.
+    useEffect(() => {
+        let active = true;
+        fetchAsteroids(page).then((data: any) => {
+            if (!active) return;
+            setAsteroids(data.near_earth_objects);
+            setTotalPages(data.page.total_pages);
+        }).catch(() => {
+            // El ErrorInterceptor del cliente HTTP ya notifica el error al usuario.
         });
-    };
-
-    const loadAsteroidDetail = async (id: string) => {
-        const detail = await fetchAsteroidById(id);
-        setSelectedDetail(detail);
-    };
+        return () => { active = false; };
+    }, [page]);
 
     useEffect(() => {
-        loadAsteroids(pageInfo.current);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [pageInfo.current]);
-
-    useEffect(() => {
-        if (selectedId) {
-            loadAsteroidDetail(selectedId);
-        }
+        if (!selectedId) return;
+        let active = true;
+        fetchAsteroidById(selectedId).then((detail) => {
+            if (active) setSelectedDetail(detail);
+        }).catch(() => {
+            // El ErrorInterceptor del cliente HTTP ya notifica el error al usuario.
+        });
+        return () => { active = false; };
     }, [selectedId]);
 
     return (
@@ -69,16 +66,16 @@ export function AsteroidList() {
 
         <div className="flex justify-center gap-4 mt-10">
            <button
-                disabled={pageInfo.current === 0}
-                onClick={() => setPageInfo((prev) => ({ ...prev, current: prev.current - 1 }))}
-                className={`px-4 py-2 bg-primary text-white rounded ${pageInfo.current === 0 ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer'} dark:bg-black`}
+                disabled={page === 0}
+                onClick={() => setPage((prev) => prev - 1)}
+                className={`px-4 py-2 bg-primary text-white rounded ${page === 0 ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer'} dark:bg-black`}
             >
                 Anterior
             </button>
 
             <button
-                disabled={pageInfo.current + 1 >= pageInfo.total}
-                onClick={() => setPageInfo((prev) => ({ ...prev, current: prev.current + 1 }))}
+                disabled={page + 1 >= totalPages}
+                onClick={() => setPage((prev) => prev + 1)}
                 className="px-4 py-2 bg-primary text-white rounded cursor-pointer dark:bg-black"
             >
                 Siguiente

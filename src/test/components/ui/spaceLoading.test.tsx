@@ -46,4 +46,35 @@ describe("SpaceLoading", () => {
     // Es inofensivo porque markAsVisited es idempotente.
     expect(onLoadingComplete).toHaveBeenCalled();
   });
+
+  it("should jump to 100% and fade out at once when there is an error", () => {
+    const onLoadingComplete = vi.fn();
+    const { container } = render(<SpaceLoading hasError onLoadingComplete={onLoadingComplete} />);
+
+    expect(screen.getByText("100%")).toBeInTheDocument();
+    expect(screen.getByText("¡Despegando!")).toBeInTheDocument();
+    expect(container.firstElementChild).toHaveClass("opacity-0");
+
+    // Avisa al terminar el fade-out (800 ms), una sola vez
+    act(() => {
+      vi.advanceTimersByTime(799);
+    });
+    expect(onLoadingComplete).not.toHaveBeenCalled();
+    act(() => {
+      vi.advanceTimersByTime(1);
+    });
+    expect(onLoadingComplete).toHaveBeenCalledTimes(1);
+  });
+
+  it("should not call onLoadingComplete after unmounting during the error fade-out", () => {
+    const onLoadingComplete = vi.fn();
+    const { unmount } = render(<SpaceLoading hasError onLoadingComplete={onLoadingComplete} />);
+
+    unmount();
+    act(() => {
+      vi.advanceTimersByTime(1000);
+    });
+
+    expect(onLoadingComplete).not.toHaveBeenCalled();
+  });
 });

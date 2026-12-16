@@ -1,7 +1,7 @@
 "use client";
 
 import Image, { ImageProps } from "next/image";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 
 interface FallbackImageProps extends ImageProps {
   fallbackSrc?: string;
@@ -13,12 +13,10 @@ export function FallbackImage({
   alt,
   ...rest
 }: FallbackImageProps) {
-
- const [hasError, setHasError] = useState(false);
-
-  useEffect(() => {
-    setHasError(false);
-  }, [src]);
+  // Se guarda qué src falló: si cambia el src, el error deja de aplicar solo,
+  // sin necesidad de un efecto que reinicie el estado.
+  const [failedSrc, setFailedSrc] = useState<FallbackImageProps["src"] | null>(null);
+  const hasError = failedSrc === src;
 
   return (
     <Image
@@ -26,7 +24,7 @@ export function FallbackImage({
       src={hasError ? fallbackSrc : src}
       alt={alt}
       onError={() => {
-        if (!hasError) setHasError(true);
+        if (!hasError) setFailedSrc(src);
       }}
     />
   );

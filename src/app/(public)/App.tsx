@@ -67,7 +67,7 @@ export const App = ({ children }: { readonly children: React.ReactNode }) => {
               </p>
             </section>
             <p className="text-sm text-(var(--primary))">
-              Portafolio en construcción
+              &copy; 2026 Andrés Otalvaro
             </p>
             <p className="text-sm text-muted-foreground">andr3s.o7alvaro@gmail.com</p>
           </div>

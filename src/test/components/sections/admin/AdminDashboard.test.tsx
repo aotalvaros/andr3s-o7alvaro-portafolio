@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-explicit-any -- props de componentes simulados */
 import { AdminDashboard } from '../../../../components/sections/admin/AdminDashboard';
 import { render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, vi, describe, it, expect } from 'vitest';
@@ -265,6 +266,47 @@ describe('AdminDashboard Component', () => {
             expect(screen.getByTestId('view-profile')).toBeInTheDocument();
             expect(screen.queryByTestId('view-modules')).not.toBeInTheDocument();
             expect(screen.queryByTestId('view-overview')).not.toBeInTheDocument();
+        });
+
+        const authWith = (overrides: { mustChangePassword?: boolean; name?: string }) => ({
+            user: {
+                _id: "1",
+                name: overrides.name ?? "Admin",
+                email: "admin@test.com",
+                role: "superAdmin",
+                avatar: "",
+                phone: "",
+                createdAt: "2024-01-01",
+                updatedAt: "2024-01-01",
+                mustChangePassword: overrides.mustChangePassword ?? false,
+            },
+            isLoading: false,
+            isInitialized: true,
+            isAuthenticated: true,
+        });
+
+        it('should go back to overview once the required password change is completed', () => {
+            mockUseAuth.mockReturnValue(authWith({ mustChangePassword: true }));
+            const { rerender } = render(<AdminDashboard />);
+            expect(screen.getByTestId('admin-sidebar')).toHaveAttribute('data-current-view', 'profile');
+
+            mockUseAuth.mockReturnValue(authWith({ mustChangePassword: false }));
+            rerender(<AdminDashboard />);
+
+            expect(screen.getByTestId('admin-sidebar')).toHaveAttribute('data-current-view', 'overview');
+        });
+
+        it('should stay on the profile view when the profile is updated voluntarily', async () => {
+            const user = userEvent.setup();
+            const { rerender } = render(<AdminDashboard />);
+            await user.click(screen.getByTestId('view-profile'));
+            expect(screen.getByTestId('admin-sidebar')).toHaveAttribute('data-current-view', 'profile');
+
+            // Guardar el perfil devuelve un user nuevo (p. ej. otro nombre)
+            mockUseAuth.mockReturnValue(authWith({ name: "Admin Renombrado" }));
+            rerender(<AdminDashboard />);
+
+            expect(screen.getByTestId('admin-sidebar')).toHaveAttribute('data-current-view', 'profile');
         });
     });
 

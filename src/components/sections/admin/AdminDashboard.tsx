@@ -1,5 +1,5 @@
 import { AdminSidebar } from './AdminSidebarProps';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { AdminView } from './types/adminDashboard.type';
 import { AdminHeader } from './AdminHeader';
 import dynamic from "next/dynamic"
@@ -39,20 +39,14 @@ export function AdminDashboard() {
   const [currentView, setCurrentView] = useState<AdminView>(() => getDefaultAdminView(user));
   const [sidebarOpen, setSidebarOpen] = useState(false);
 
-  useEffect(() => {
-    if (passwordChangeRequired) {
-      setCurrentView('profile');
-      return;
-    }
-
-    setCurrentView((previousView) => {
-      if (previousView === 'profile') {
-        return getDefaultAdminView(user);
-      }
-
-      return previousView;
-    });
-  }, [passwordChangeRequired, user]);
+  // Solo cuando cambia la exigencia de cambiar contraseña: al exigirse se fuerza
+  // el perfil y al completarse se vuelve a la vista por defecto. (Ajuste durante
+  // el render, sin efecto: otros cambios de `user` ya no mueven la vista.)
+  const [syncedPasswordRequired, setSyncedPasswordRequired] = useState(passwordChangeRequired);
+  if (syncedPasswordRequired !== passwordChangeRequired) {
+    setSyncedPasswordRequired(passwordChangeRequired);
+    setCurrentView(passwordChangeRequired ? 'profile' : getDefaultAdminView(user));
+  }
 
   const handleViewChange = (nextView: AdminView) => {
     if (passwordChangeRequired && !canAccessAdminView(user, nextView)) {

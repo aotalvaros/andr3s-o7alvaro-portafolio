@@ -15,7 +15,7 @@ export default function AdminLayout({ children }: { readonly children: React.Rea
                 Desarrollado por Andrés Otalvaro
               </p>
               <p className="text-sm text-(var(--primary))" data-testid="footer-construction">
-                Portafolio en construcción
+                &copy; 2026 Andrés Otalvaro
               </p>
             </div>
           </div>

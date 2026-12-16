@@ -12,10 +12,15 @@ import { getInitials } from "@/lib/utils"
 import { updateUserPassword, updateUserProfile } from "@/services/user/user.service"
 import { useMutation, useQueryClient } from "@tanstack/react-query"
 import { CalendarDays, KeyRound, Mail, Pencil, Phone, ShieldCheck, User, X } from "lucide-react"
-import { useEffect, useState } from "react"
+import { useState } from "react"
 import { toast } from "sonner"
+import type { User as AuthUser } from "@/core/domain/entities/User"
 
 const SUPER_ADMIN_ROLE = "superAdmin"
+
+function profileFormFrom(user: AuthUser | null) {
+  return { name: user?.name ?? "", phone: user?.phone ?? "", avatar: user?.avatar ?? "" }
+}
 
 function formatDate(dateStr: string) {
   return new Date(dateStr).toLocaleDateString("es-ES", {
@@ -30,20 +35,22 @@ export function UserProfile() {
   const queryClient = useQueryClient()
 
   const [isEditing, setIsEditing] = useState(false)
-  const [profileForm, setProfileForm] = useState({ name: "", phone: "", avatar: "" })
+  const [profileForm, setProfileForm] = useState(() => profileFormFrom(user))
   const [passwordForm, setPasswordForm] = useState({ currentPassword: "", newPassword: "", confirmPassword: "" })
+
+  // Cuando llega o cambia el usuario se rellena el formulario (ajuste durante
+  // el render, sin efecto: https://react.dev/learn/you-might-not-need-an-effect)
+  const [syncedUser, setSyncedUser] = useState(user)
+  if (user !== syncedUser) {
+    setSyncedUser(user)
+    if (user) setProfileForm(profileFormFrom(user))
+  }
 
   const isSuperAdmin = user?.role === SUPER_ADMIN_ROLE
   const requiresPasswordChange = user?.mustChangePassword === true
 
-  useEffect(() => {
-    if (user) {
-      setProfileForm({ name: user.name, phone: user.phone ?? "", avatar: user.avatar ?? "" })
-    }
-  }, [user])
-
   const handleCancelEdit = () => {
-    if (user) setProfileForm({ name: user.name, phone: user.phone ?? "", avatar: user.avatar ?? "" })
+    if (user) setProfileForm(profileFormFrom(user))
     setIsEditing(false)
   }
 

@@ -3,6 +3,7 @@ import { describe, it, expect, beforeEach, vi, afterEach } from "vitest";
 import { renderHook, waitFor, act } from '@testing-library/react';
 import { MaintenanceResponseStatus } from '@/services/maintenance/models/maintenaceResponseStatus.interface';
 import { SocketContext } from '../../../../../context/SocketContext';
+import type { Socket } from 'socket.io-client';
 
 const mockMutateAsync = vi.fn();
 const mockSetParams = vi.fn();
@@ -90,12 +91,13 @@ vi.mock('@/store/ToastMessageStore', () => ({
 }));
 
 describe('useBlockedModules Hook', () => {
-    const createWrapper = (socket: any = mockSocket) => {
-        return ({ children }: { children: React.ReactNode }) => (
-            <SocketContext.Provider value={{ socket, online: true }}>
+    const createWrapper = (socket: unknown = mockSocket) => {
+        const Wrapper = ({ children }: { children: React.ReactNode }) => (
+            <SocketContext.Provider value={{ socket: socket as Socket | null, online: true }}>
                 {children}
             </SocketContext.Provider>
         );
+        return Wrapper;
     };
 
     beforeEach(() => {
@@ -211,7 +213,7 @@ describe('useBlockedModules Hook', () => {
             expect(updateHandler).toBeDefined();
 
             await act(async () => {
-                updateHandler?.({ moduleName: 'users', status: true });
+                updateHandler?.({ moduleName: 'users', isActive: false, isBlocked: true });
             });
 
             await waitFor(() => {
@@ -238,7 +240,7 @@ describe('useBlockedModules Hook', () => {
             )?.[1];
 
             await act(async () => {
-                updateHandler?.({ moduleName: 'users', status: true });
+                updateHandler?.({ moduleName: 'users', isActive: false, isBlocked: true });
             });
 
             await waitFor(() => {
@@ -261,9 +263,9 @@ describe('useBlockedModules Hook', () => {
             )?.[1];
 
             await act(async () => {
-                updateHandler?.({ moduleName: 'users', status: true });
-                updateHandler?.({ moduleName: 'reports', status: false });
-                updateHandler?.({ moduleName: 'allAplications', status: true });
+                updateHandler?.({ moduleName: 'users', isActive: false, isBlocked: true });
+                updateHandler?.({ moduleName: 'reports', isActive: true, isBlocked: false });
+                updateHandler?.({ moduleName: 'allAplications', isActive: false, isBlocked: true });
             });
 
             await waitFor(() => {
@@ -289,7 +291,7 @@ describe('useBlockedModules Hook', () => {
             const initialLength = result.current.modules?.length;
 
             await act(async () => {
-                updateHandler?.({ moduleName: 'nonExistent', status: true });
+                updateHandler?.({ moduleName: 'nonExistent', isActive: false, isBlocked: true });
             });
 
             // No debe crashear y mantener el mismo número de módulos
@@ -506,7 +508,7 @@ describe('useBlockedModules Hook', () => {
                 isInitialLoading: false,
                 isError: false,
                 error: null
-            } as any);
+            } as unknown as ReturnType<typeof useMaintenance>);
 
             rerender();
 
@@ -526,7 +528,7 @@ describe('useBlockedModules Hook', () => {
                 isInitialLoading: true,
                 isError: false,
                 error: null
-            } as any);
+            } as unknown as ReturnType<typeof useMaintenance>);
 
             const { result } = renderHook(() => useBlockedModules(), {
                 wrapper: createWrapper(),
@@ -565,7 +567,7 @@ describe('useBlockedModules Hook', () => {
                 isInitialLoading: false,
                 isError: false,
                 error: null
-            } as any);
+            } as unknown as ReturnType<typeof useMaintenance>);
 
             const { result } = renderHook(() => useBlockedModules(), {
                 wrapper: createWrapper(),
@@ -587,7 +589,7 @@ describe('useBlockedModules Hook', () => {
                     call => call[0] === 'update-module'
                 )?.[1];
 
-                updateHandler?.({ moduleName: 'users', status: true });
+                updateHandler?.({ moduleName: 'users', isActive: false, isBlocked: true });
             });
 
             // No debe crashear

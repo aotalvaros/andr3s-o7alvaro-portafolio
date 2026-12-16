@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-explicit-any -- props de componentes simulados */
 import { ModulesManager } from "@/components/sections/admin/modules/ModulesManager";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -290,7 +291,7 @@ describe("ModulesManager Component", () => {
 
       vi.mocked(useModuleFilters).mockImplementation((modules, search) => {
         if (search === "users") {
-          return modules?.filter((m: any) => m.moduleName === "users");
+          return modules?.filter((m) => m.moduleName === "users");
         }
         return modules;
       });
@@ -332,7 +333,7 @@ describe("ModulesManager Component", () => {
 
         vi.mocked(useModuleFilters).mockImplementation((modules, search, category) => {
           if (category === 'core') {
-            return modules?.filter((m: any) => m.category === 'core');
+            return modules?.filter((m) => m.category === 'core');
           }
           return modules;
         });
@@ -374,12 +375,12 @@ describe("ModulesManager Component", () => {
         vi.mocked(useModuleFilters).mockImplementation((modules, search, category) => {
           let filtered = modules;
           if (search) {
-            filtered = filtered?.filter((m: any) =>
+            filtered = filtered?.filter((m) =>
               m.moduleName.toLowerCase().includes(search.toLowerCase())
             );
           }
           if (category !== 'all') {
-            filtered = filtered?.filter((m: any) => m.category === category);
+            filtered = filtered?.filter((m) => m.category === category);
           }
           return filtered;
         });
@@ -640,7 +641,7 @@ describe("ModulesManager Component", () => {
           isPending: false
         });
 
-        const { container } = render(<ModulesManager />);
+        render(<ModulesManager />);
 
       });
     });

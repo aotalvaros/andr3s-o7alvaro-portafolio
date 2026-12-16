@@ -53,7 +53,7 @@ describe('SystemStatusCard Component', () => {
         });
 
         it('should have green background when socket is online', () => {
-            const { container } = render(<SystemStatusCard isSocketOnline={true} />);
+            render(<SystemStatusCard isSocketOnline={true} />);
             
             const badge = screen.getByText('Conectado');
             expect(badge).toHaveClass('bg-green-500');
@@ -66,7 +66,7 @@ describe('SystemStatusCard Component', () => {
         });
 
         it('should render Socket.IO badge with default variant', () => {
-            const { container } = render(<SystemStatusCard isSocketOnline={true} />);
+            render(<SystemStatusCard isSocketOnline={true} />);
             
             const badge = screen.getByText('Conectado').closest('div');
             expect(badge).toBeInTheDocument();
@@ -118,7 +118,7 @@ describe('SystemStatusCard Component', () => {
         });
 
         it('should have muted text color for server label', () => {
-            const { container } = render(<SystemStatusCard isSocketOnline={true} />);
+            render(<SystemStatusCard isSocketOnline={true} />);
             
             const serverLabel = screen.getByText('Servidor');
             expect(serverLabel).toHaveClass('text-muted-foreground');
@@ -171,7 +171,7 @@ describe('SystemStatusCard Component', () => {
         });
 
         it('should have CardHeader with title and description', () => {
-            const { container } = render(<SystemStatusCard isSocketOnline={true} />);
+            render(<SystemStatusCard isSocketOnline={true} />);
             
             // Verificar que existe la estructura de Card
             const title = screen.getByText('Estado del Sistema');

@@ -337,12 +337,12 @@ describe('useModuleFilters', () => {
         useModuleFilters(mockModules, 'database', 'backend')
       )
 
-      const module = result.current?.[0]
-      expect(module?._id).toBe('4')
-      expect(module?.name).toBe('Database Design')
-      expect(module?.moduleName).toBe('database-design')
-      expect(module?.category).toBe('backend')
-      expect(module?.isBlocked).toBe(false)
+      const firstModule = result.current?.[0]
+      expect(firstModule?._id).toBe('4')
+      expect(firstModule?.name).toBe('Database Design')
+      expect(firstModule?.moduleName).toBe('database-design')
+      expect(firstModule?.category).toBe('backend')
+      expect(firstModule?.isBlocked).toBe(false)
     })
   })
 })

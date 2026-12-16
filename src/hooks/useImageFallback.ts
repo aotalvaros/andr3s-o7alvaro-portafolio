@@ -1,15 +1,13 @@
-import { useState, useEffect } from "react";
+import { useState } from "react";
 
 export function useImageFallback(initialSrc: string, fallbackSrc: string) {
-  const [src, setSrc] = useState(initialSrc);
-
-  useEffect(() => {
-    setSrc(initialSrc);
-  }, [initialSrc]);
+  // Se guarda qué src falló: si cambia initialSrc, el error deja de aplicar solo.
+  const [failedSrc, setFailedSrc] = useState<string | null>(null);
+  const src = failedSrc === initialSrc ? fallbackSrc : initialSrc;
 
   const handleError = () => {
     if (src !== fallbackSrc) {
-      setSrc(fallbackSrc);
+      setFailedSrc(initialSrc);
     }
   };
 

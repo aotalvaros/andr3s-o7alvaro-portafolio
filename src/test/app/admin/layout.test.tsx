@@ -29,6 +29,6 @@ describe("Test AdminLayout component", () => {
     it("renders construction information in footer", () => {
         render(<AdminLayout><div>Test Child</div></AdminLayout>);
         const constructionInfo = screen.getByTestId("footer-construction");
-        expect(constructionInfo).toHaveTextContent("Portafolio en construcción");
+        expect(constructionInfo).toHaveTextContent("© 2026 Andrés Otalvaro");
     });
 });

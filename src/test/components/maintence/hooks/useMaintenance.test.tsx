@@ -18,13 +18,12 @@ vi.mock("@/components/maintenance/hooks/useGetStatusMaintenance");
 
 const mockPaths = vi.fn(() => 'testModule');
 vi.mock('@/constants/path.constants', () => ({
-  paths: (pathname: string) => mockPaths()
+  paths: () => mockPaths()
 }));
 
 
 const mockRefetch = vi.fn();
 const mockSetLoading = vi.fn();
-const mockGetState = vi.fn(() => ({ setLoading: mockSetLoading }));
 
 vi.mock("@/store/loadingStore");
 
@@ -72,17 +71,36 @@ describe("useMaintenance", () => {
     };
 
     const createWrapper = (socket: any = mockSocket, online: boolean = true) => {
-        return ({ children }: { children: React.ReactNode }) => (
+        const Wrapper = ({ children }: { children: React.ReactNode }) => (
             <SocketContext.Provider value={{ socket, online }}>
                 {children}
             </SocketContext.Provider>
         );
+        return Wrapper;
+    };
+
+    // Socket falso que guarda listeners por evento, para probar on/off reales
+    const createFakeSocket = () => {
+        const listeners = new Map<string, Set<(data: unknown) => void>>();
+        return {
+            on: vi.fn((event: string, fn: (data: unknown) => void) => {
+                if (!listeners.has(event)) listeners.set(event, new Set());
+                listeners.get(event)!.add(fn);
+            }),
+            off: vi.fn((event: string, fn?: (data: unknown) => void) => {
+                if (fn) listeners.get(event)?.delete(fn);
+                else listeners.delete(event);
+            }),
+            emit: (event: string, data: unknown) => listeners.get(event)?.forEach((fn) => fn(data)),
+        };
     };
 
 
     beforeEach(() => {
         vi.clearAllMocks();
         mockRefetch.mockResolvedValue({});
+        mockUsePathname.mockReturnValue('/test-path');
+        mockPaths.mockReturnValue('testModule');
 
         vi.mocked(useGetStatusMaintenance).mockReturnValue({
             data: mockResponderData,
@@ -246,7 +264,7 @@ describe("useMaintenance", () => {
     });
 
     describe("Socket Events", () => {
-        it("should handle init-module-status event", async () => {
+        it("should handle init-module-status event (valores = isActive)", async () => {
             const { result } = renderHook(() => useMaintenance(), {
                 wrapper: createWrapper(),
             });
@@ -258,9 +276,9 @@ describe("useMaintenance", () => {
             expect(initHandler).toBeDefined();
 
             await act(async () => {
-                initHandler?.({ 
-                    testModule: false, 
-                    allAplications: true 
+                initHandler?.({
+                    testModule: true,
+                    allAplications: false
                 });
             });
 
@@ -282,7 +300,7 @@ describe("useMaintenance", () => {
             expect(updateHandler).toBeDefined();
 
             await act(async () => {
-                updateHandler?.({ moduleName: 'testModule', status: false });
+                updateHandler?.({ moduleName: 'testModule', isActive: true, isBlocked: false });
             });
 
             await waitFor(() => {
@@ -301,7 +319,7 @@ describe("useMaintenance", () => {
             )?.[1];
 
             await act(async () => {
-                updateHandler?.({ moduleName: 'allAplications', status: true });
+                updateHandler?.({ moduleName: 'allAplications', isActive: false, isBlocked: true });
             });
 
             await waitFor(() => {
@@ -322,7 +340,7 @@ describe("useMaintenance", () => {
             )?.[1];
 
             await act(async () => {
-                updateHandler?.({ moduleName: 'differentModule', status: false });
+                updateHandler?.({ moduleName: 'differentModule', isActive: true, isBlocked: false });
             });
 
             // Debe llamar refetch pero no cambiar el estado del módulo actual
@@ -331,6 +349,33 @@ describe("useMaintenance", () => {
             });
 
             expect(result.current.isInMaintenance).toBe(initialMaintenance);
+        });
+
+        it("init-module-status con isActive false pone el módulo en mantenimiento", async () => {
+            mockPaths.mockReturnValue('otherModule');
+            const socket = createFakeSocket();
+            const { result } = renderHook(() => useMaintenance(), {
+                wrapper: createWrapper(socket),
+            });
+            expect(result.current.isInMaintenance).toBe(false);
+
+            act(() => socket.emit('init-module-status', { otherModule: false }));
+
+            expect(result.current.isInMaintenance).toBe(true);
+        });
+
+        it("update-module con isBlocked true activa el mantenimiento sin esperar el refetch", () => {
+            mockPaths.mockReturnValue('otherModule');
+            mockRefetch.mockReturnValue(new Promise(() => {}));
+            const socket = createFakeSocket();
+            const { result } = renderHook(() => useMaintenance(), {
+                wrapper: createWrapper(socket),
+            });
+            expect(result.current.isInMaintenance).toBe(false);
+
+            act(() => socket.emit('update-module', { moduleName: 'otherModule', isActive: false, isBlocked: true }));
+
+            expect(result.current.isInMaintenance).toBe(true);
         });
     });
 
@@ -343,10 +388,10 @@ describe("useMaintenance", () => {
             unmount();
 
             expect(mockSocket.off).toHaveBeenCalledWith('init-module-status', expect.any(Function));
-            expect(mockSocket.off).toHaveBeenCalledWith('update-module');
+            expect(mockSocket.off).toHaveBeenCalledWith('update-module', expect.any(Function));
         });
 
-        it("should re-register listeners when pathname changes", async () => {
+        it("should not re-register listeners when pathname changes", () => {
             const { rerender } = renderHook(() => useMaintenance(), {
                 wrapper: createWrapper(),
             });
@@ -356,10 +401,21 @@ describe("useMaintenance", () => {
 
             rerender();
 
-            await waitFor(() => {
-                expect(mockSocket.off).toHaveBeenCalled();
-                expect(mockSocket.on).toHaveBeenCalledTimes(4); // 2 inicial + 2 después del cambio
-            });
+            expect(mockSocket.off).not.toHaveBeenCalled();
+            expect(mockSocket.on).toHaveBeenCalledTimes(2);
+        });
+
+        it("desmontar una instancia no deja sin listener a las demás", () => {
+            const socket = createFakeSocket();
+            const wrapper = createWrapper(socket);
+            const first = renderHook(() => useMaintenance(), { wrapper });
+            const second = renderHook(() => useMaintenance(), { wrapper });
+            expect(second.result.current.isInMaintenance).toBe(true);
+
+            first.unmount();
+            act(() => socket.emit('update-module', { moduleName: 'testModule', isActive: true, isBlocked: false }));
+
+            expect(second.result.current.isInMaintenance).toBe(false);
         });
 
     });

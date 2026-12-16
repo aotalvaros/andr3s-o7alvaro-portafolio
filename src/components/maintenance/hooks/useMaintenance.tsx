@@ -4,74 +4,71 @@ import { SocketContext } from '@/context/SocketContext';
 import { usePathname } from 'next/navigation';
 import { useContext, useEffect, useState } from 'react';
 import { useGetStatusMaintenance } from './useGetStatusMaintenance';
-import { responseModuleData } from '@/services/maintenance/models/maintenaceResponseStatus.interface';
+import { MaintenanceResponseStatus } from '@/services/maintenance/models/maintenaceResponseStatus.interface';
+import { ModuleUpdateEvent } from '@/services/maintenance/models/moduleUpdateEvent.interface';
 import { useLoadingStore } from '@/store/loadingStore';
+
+type BlockedMap = Record<string, boolean>;
+
+const toBlockedMap = (response?: MaintenanceResponseStatus): BlockedMap =>
+  Object.fromEntries((response?.data ?? []).map((m) => [m.moduleName, m.isBlocked]));
 
 export const useMaintenance = () => {
   const pathname = usePathname();
   const { socket } = useContext(SocketContext);
-  const [isInMaintenance, setIsInMaintenance] = useState(false);
-  const [isAplicationInMaintenance, setIsAplicationInMaintenance] = useState(false);
   const setLoading = useLoadingStore((state) => state.setLoading);
 
-  const { 
-    data: maintenanceData, 
-    isLoading: isInitialLoading, 
+  const {
+    data: maintenanceData,
+    isLoading: isInitialLoading,
     isFetched,
     isError,
     error,
     refetch
   } = useGetStatusMaintenance();
 
+  // Estado de bloqueo por módulo: se inicia con la respuesta REST y lo actualiza el socket
+  const [blocked, setBlocked] = useState(() => toBlockedMap(maintenanceData));
+  const [syncedData, setSyncedData] = useState(maintenanceData);
+  if (maintenanceData !== syncedData) {
+    setSyncedData(maintenanceData);
+    if (maintenanceData) setBlocked(toBlockedMap(maintenanceData));
+  }
+
+  const isInMaintenance = maintenanceData?.status === 'error' || Boolean(blocked[paths(pathname)]);
+  const isAplicationInMaintenance = Boolean(blocked['allAplications']);
+
   useEffect(() => {
     setLoading(false);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   },[])
-  
-  useEffect(() => {
-    
-    if ( maintenanceData) {
-      const currentPath = paths(pathname);
-      setIsInMaintenance(Boolean(
-        maintenanceData.status === 'error' ||
-        maintenanceData.data.find((m: responseModuleData) => m.moduleName === currentPath)?.isBlocked 
-      ));
-      setIsAplicationInMaintenance(Boolean(
-        maintenanceData.data.find((m: responseModuleData) => m.moduleName === 'allAplications')?.isBlocked
-      ));
-    }
 
-    const handler = (data: Record<string, boolean>) => {
-      const currentPath = paths(pathname);
-      setIsInMaintenance(Boolean(data[currentPath]));
-      setIsAplicationInMaintenance(Boolean(data['allAplications']));
+  useEffect(() => {
+    if (!socket) return;
+
+    // init-module-status envía isActive por módulo: está en mantenimiento cuando es false
+    const handleInit = (status: Record<string, boolean>) => {
+      setBlocked(Object.fromEntries(Object.entries(status).map(([name, isActive]) => [name, !isActive])));
     };
 
-    socket?.on('init-module-status', handler);
+    const handleUpdate = (data: ModuleUpdateEvent) => {
+      setBlocked((prev) => ({ ...prev, [data.moduleName]: data.isBlocked }));
+      void refetch();
+    };
 
-    socket?.on('update-module', (data: { moduleName: string, status: boolean }) => {
-        const currentPath = paths(pathname);
-        if (data.moduleName === currentPath) {
-          setIsInMaintenance(data.status);
-        }
-
-        if (data.moduleName === 'allAplications') {
-          setIsAplicationInMaintenance(data.status);
-        }
-        
-        refetch();
-    });
+    socket.on('init-module-status', handleInit);
+    socket.on('update-module', handleUpdate);
 
     return () => {
-      socket?.off('init-module-status', handler);
-      socket?.off('update-module');
+      socket.off('init-module-status', handleInit);
+      socket.off('update-module', handleUpdate);
     };
-  }, [socket, pathname, maintenanceData]);
+  }, [socket, refetch]);
 
- return { 
-    isInMaintenance, 
-    isAplicationInMaintenance, 
-    maintenanceData, 
+ return {
+    isInMaintenance,
+    isAplicationInMaintenance,
+    maintenanceData,
     isFetched, // Solo true hasta el primer fetch (éxito o error)
     isInitialLoading, // El estado original de React Query
     isError,
