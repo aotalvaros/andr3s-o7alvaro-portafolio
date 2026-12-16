@@ -264,28 +264,18 @@ describe("useMaintenance", () => {
     });
 
     describe("Socket Events", () => {
-        it("should handle init-module-status event (valores = isActive)", async () => {
+        it("init-module-status no interpreta isActive: conserva el estado REST y recarga", () => {
+            const socket = createFakeSocket();
             const { result } = renderHook(() => useMaintenance(), {
-                wrapper: createWrapper(),
+                wrapper: createWrapper(socket),
             });
 
-            const initHandler = mockSocket.on.mock.calls.find(
-                call => call[0] === 'init-module-status'
-            )?.[1];
+            // allAplications viene con isActive false pero isBlocked false: no debe bloquear la app
+            act(() => socket.emit('init-module-status', { testModule: true, allAplications: false }));
 
-            expect(initHandler).toBeDefined();
-
-            await act(async () => {
-                initHandler?.({
-                    testModule: true,
-                    allAplications: false
-                });
-            });
-
-            await waitFor(() => {
-                expect(result.current.isInMaintenance).toBe(false);
-                expect(result.current.isAplicationInMaintenance).toBe(true);
-            });
+            expect(result.current.isInMaintenance).toBe(true);
+            expect(result.current.isAplicationInMaintenance).toBe(false);
+            expect(mockRefetch).toHaveBeenCalledTimes(1);
         });
 
         it("should handle update-module event for current module", async () => {
@@ -351,17 +341,18 @@ describe("useMaintenance", () => {
             expect(result.current.isInMaintenance).toBe(initialMaintenance);
         });
 
-        it("init-module-status con isActive false pone el módulo en mantenimiento", async () => {
-            mockPaths.mockReturnValue('otherModule');
+        it("bloquear un módulo (pokemon) con reconexión de por medio no bloquea toda la aplicación", () => {
+            mockPaths.mockReturnValue('pokemon');
             const socket = createFakeSocket();
             const { result } = renderHook(() => useMaintenance(), {
                 wrapper: createWrapper(socket),
             });
-            expect(result.current.isInMaintenance).toBe(false);
 
-            act(() => socket.emit('init-module-status', { otherModule: false }));
+            act(() => socket.emit('init-module-status', { pokemon: false, allAplications: false }));
+            act(() => socket.emit('update-module', { moduleName: 'pokemon', isActive: true, isBlocked: true }));
 
             expect(result.current.isInMaintenance).toBe(true);
+            expect(result.current.isAplicationInMaintenance).toBe(false);
         });
 
         it("update-module con isBlocked true activa el mantenimiento sin esperar el refetch", () => {

@@ -46,9 +46,10 @@ export const useMaintenance = () => {
   useEffect(() => {
     if (!socket) return;
 
-    // init-module-status envía isActive por módulo: está en mantenimiento cuando es false
-    const handleInit = (status: Record<string, boolean>) => {
-      setBlocked(Object.fromEntries(Object.entries(status).map(([name, isActive]) => [name, !isActive])));
+    // init-module-status llega en cada (re)conexión y solo trae isActive, que no equivale a isBlocked:
+    // en vez de interpretarlo, se recarga el estado real desde REST
+    const handleInit = () => {
+      void refetch();
     };
 
     const handleUpdate = (data: ModuleUpdateEvent) => {
