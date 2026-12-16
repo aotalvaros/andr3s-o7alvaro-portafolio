@@ -54,7 +54,7 @@ describe('NASA HTTP Client Factory', () => {
 
         expect(HttpClient).toHaveBeenCalledWith(
           expect.objectContaining({
-            baseURL: 'https://api.nasa.gov'
+            baseURL: '/api/nasa'
           }),
           expect.any(Array)
         );
@@ -167,11 +167,11 @@ describe('NASA HTTP Client Factory', () => {
     });
 
     describe('Configuration Differences from Main HttpClient', () => {
-      it('should use NASA base URL instead of env variable', () => {
+      it('should use the internal /api/nasa proxy instead of env variable', () => {
         createNasaHttpClient();
 
         const config = vi.mocked(HttpClient).mock.calls[0][0];
-        expect(config.baseURL).toBe('https://api.nasa.gov');
+        expect(config.baseURL).toBe('/api/nasa');
         expect(config.baseURL).not.toContain('NEXT_PUBLIC_BASE_URL');
       });
 
@@ -306,11 +306,11 @@ describe('NASA HTTP Client Factory', () => {
   });
 
   describe('Comparison with Main HttpClient Factory', () => {
-    it('should use hardcoded NASA URL instead of env variable', () => {
+    it('should use the hardcoded proxy URL instead of env variable', () => {
       createNasaHttpClient();
 
       const config = vi.mocked(HttpClient).mock.calls[0][0];
-      expect(config.baseURL).toBe('https://api.nasa.gov');
+      expect(config.baseURL).toBe('/api/nasa');
     });
 
     it('should have fewer interceptors than main client (no auth)', () => {
@@ -398,7 +398,7 @@ describe('NASA HTTP Client Factory', () => {
       const config = vi.mocked(HttpClient).mock.calls[0][0];
       const interceptors = vi.mocked(HttpClient).mock.calls[0][1];
 
-      expect(config.baseURL).toBe('https://api.nasa.gov');
+      expect(config.baseURL).toBe('/api/nasa');
       expect(interceptors).toHaveLength(2); // No auth interceptor
       expect(client).toBeInstanceOf(HttpClient);
     });

@@ -50,7 +50,7 @@ describe('searchCities', () => {
       await searchCities('New York')
 
       expect(fetchMock).toHaveBeenCalledWith(
-        `${WEATHER_CONFIG.GEO_URL}/direct?q=${encodeURIComponent('New York')}&limit=5&appid=${WEATHER_CONFIG.API_KEY}`
+        `${WEATHER_CONFIG.API_URL}/geo?q=${encodeURIComponent('New York')}`
       )
     })
 
@@ -92,7 +92,7 @@ describe('searchCities', () => {
       expect(result).toEqual([])
     })
 
-    it('should limit results to 5 cities', async () => {
+    it('should never send an API key from the browser', async () => {
       fetchMock.mockResolvedValueOnce({
         ok: true,
         json: async () => mockCityResults,
@@ -100,9 +100,7 @@ describe('searchCities', () => {
 
       await searchCities('London')
 
-      expect(fetchMock).toHaveBeenCalledWith(
-        expect.stringContaining('limit=5')
-      )
+      expect(fetchMock.mock.calls[0][0]).not.toContain('appid')
     })
 
     it('should handle cities without state property', async () => {

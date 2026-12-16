@@ -188,16 +188,16 @@ describe('getOneCallWeather', () => {
       // Both should be called with correct URLs
       expect(fetchMock).toHaveBeenNthCalledWith(
         1,
-        `${WEATHER_CONFIG.BASE_URL}/weather?lat=${mockLat}&lon=${mockLon}&units=metric&lang=sp&appid=${WEATHER_CONFIG.API_KEY}`
+        `${WEATHER_CONFIG.API_URL}/weather?lat=${mockLat}&lon=${mockLon}`
       )
       
       expect(fetchMock).toHaveBeenNthCalledWith(
         2,
-        `${WEATHER_CONFIG.BASE_URL}/forecast?lat=${mockLat}&lon=${mockLon}&units=metric&lang=sp&appid=${WEATHER_CONFIG.API_KEY}`
+        `${WEATHER_CONFIG.API_URL}/forecast?lat=${mockLat}&lon=${mockLon}`
       )
     })
 
-    it('should use metric units', async () => {
+    it('should never send an API key from the browser', async () => {
       fetchMock.mockResolvedValue({
         ok: true,
         json: async () => ({}),
@@ -209,11 +209,11 @@ describe('getOneCallWeather', () => {
 
       const calls = fetchMock.mock.calls
       calls.forEach((call: any) => {
-        expect(call[0]).toContain('units=metric')
+        expect(call[0]).not.toContain('appid')
       })
     })
 
-    it('should use Spanish language', async () => {
+    it('should leave units and language to the server proxy', async () => {
       fetchMock.mockResolvedValue({
         ok: true,
         json: async () => ({}),
@@ -225,7 +225,7 @@ describe('getOneCallWeather', () => {
 
       const calls = fetchMock.mock.calls
       calls.forEach((call: any) => {
-        expect(call[0]).toContain('lang=sp')
+        expect(call[0]).not.toMatch(/units=|lang=/)
       })
     })
 

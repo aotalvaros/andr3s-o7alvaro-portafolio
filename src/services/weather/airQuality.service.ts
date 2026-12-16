@@ -2,12 +2,7 @@ import { AirQuality } from "@/types/weather.interface"
 import { WEATHER_CONFIG } from "./constants/weatherConfig"
 
 export async function getAirQuality(lat: number, lon: number): Promise<AirQuality> {
-  const response = await fetch(
-    `https://api.openweathermap.org/data/2.5/air_pollution?lat=${lat}&lon=${lon}&lang=es&appid=${WEATHER_CONFIG.API_KEY}`,
-    {
-      next: { revalidate: 3600 },
-    }
-  )
+  const response = await fetch(`${WEATHER_CONFIG.API_URL}/air_pollution?lat=${lat}&lon=${lon}`)
 
   if (!response.ok) {
     throw new Error("Failed to fetch air quality data")
