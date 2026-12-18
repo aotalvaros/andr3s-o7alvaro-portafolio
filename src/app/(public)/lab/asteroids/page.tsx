@@ -1,10 +1,10 @@
 import { MaintenanceGate } from '@/components/maintenance/MaintenanceGate';
-import { AsteroidList } from '@/components/nasa/AsteroidList';
+import { AsteroidRadar } from '@/components/nasa/asteroids/AsteroidRadar';
 import { pageMetadata } from '@/lib/seo';
 
 export const metadata = pageMetadata({
   title: 'Asteroides cercanos a la Tierra',
-  description: 'Explorador de asteroides cercanos a la Tierra con datos reales de la API NeoWs de la NASA.',
+  description: 'Radar semanal de los asteroides que pasan cerca de la Tierra: distancia, tamaño, velocidad y peligrosidad, con datos reales de la API NeoWs de la NASA.',
   path: '/lab/asteroids',
 });
 
@@ -12,7 +12,7 @@ export default function LaboratorioPage() {
   return (
     <MaintenanceGate moduleName="asteoids" blockOnError>
       <main>
-        <AsteroidList />
+        <AsteroidRadar />
       </main>
     </MaintenanceGate>
   );

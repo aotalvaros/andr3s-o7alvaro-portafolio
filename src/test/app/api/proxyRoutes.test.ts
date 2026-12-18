@@ -132,28 +132,6 @@ describe("API proxy routes", () => {
       expect(JSON.parse(text)).toEqual({ error: "Upstream error" });
     });
 
-    it("removes the key from links inside a successful response (NASA NEO pagination)", async () => {
-      fetchSpy.mockResolvedValue(
-        okJson({
-          links: {
-            next: `http://api.nasa.gov/neo/rest/v1/neo/browse?page=1&size=20&api_key=${NASA_KEY}`,
-            self: `http://api.nasa.gov/neo/rest/v1/neo/browse?api_key=${NASA_KEY}&page=0`,
-          },
-          near_earth_objects: [{ id: "2000433", name: "433 Eros" }],
-        })
-      );
-
-      const res = await asteroidsGET(req("/api/nasa/asteroids"));
-      const text = await res.text();
-
-      expect(res.status).toBe(200);
-      expect(text).not.toContain(NASA_KEY);
-      const body = JSON.parse(text);
-      expect(body.links.next).toBe("http://api.nasa.gov/neo/rest/v1/neo/browse?page=1&size=20&api_key=REDACTED");
-      expect(body.links.self).toBe("http://api.nasa.gov/neo/rest/v1/neo/browse?api_key=REDACTED&page=0");
-      expect(body.near_earth_objects).toEqual([{ id: "2000433", name: "433 Eros" }]);
-    });
-
     it("removes an OpenWeather appid echoed in a response", async () => {
       fetchSpy.mockResolvedValue(okJson({ url: `https://api.openweathermap.org/x?appid=${WEATHER_KEY}` }));
 
@@ -173,7 +151,7 @@ describe("API proxy routes", () => {
     it("returns 502 when the API is unreachable, without leaking the URL", async () => {
       fetchSpy.mockRejectedValue(new Error(`connect failed https://api.nasa.gov/?api_key=${NASA_KEY}`));
 
-      const res = await asteroidsGET(req("/api/nasa/asteroids"));
+      const res = await asteroidsGET(req("/api/nasa/asteroids?start=2026-12-17"));
       const text = await res.text();
 
       expect(res.status).toBe(502);
@@ -181,46 +159,254 @@ describe("API proxy routes", () => {
     });
   });
 
-  describe("/api/nasa/asteroids", () => {
-    it("proxies the browse endpoint with page 0 by default", async () => {
-      const res = await asteroidsGET(req("/api/nasa/asteroids"));
+  describe("/api/nasa/asteroids (weekly feed)", () => {
+    const neo = (id: string, date: string, full: string, extra: object = {}) => ({
+      id,
+      name: `(${id})`,
+      neo_reference_id: id,
+      is_potentially_hazardous_asteroid: false,
+      is_sentry_object: false,
+      links: { self: `http://api.nasa.gov/neo/rest/v1/neo/${id}?api_key=${NASA_KEY}` },
+      estimated_diameter: { meters: { estimated_diameter_min: 10, estimated_diameter_max: 22.5 }, kilometers: {} },
+      close_approach_data: [
+        {
+          close_approach_date: date,
+          close_approach_date_full: full,
+          epoch_date_close_approach: 1,
+          miss_distance: { kilometers: "6417364.98", lunar: "16.67", astronomical: "0.04" },
+          relative_velocity: { kilometers_per_hour: "37490.4", kilometers_per_second: "10.41" },
+          orbiting_body: "Earth",
+        },
+      ],
+      ...extra,
+    });
+
+    it("asks NASA for the 7-day feed with the server key and 1h cache", async () => {
+      fetchSpy.mockResolvedValue(okJson({ near_earth_objects: {} }));
+
+      const res = await asteroidsGET(req("/api/nasa/asteroids?start=2026-12-17"));
 
       expect(res.status).toBe(200);
       const url = upstreamUrl();
-      expect(url.origin + url.pathname).toBe("https://api.nasa.gov/neo/rest/v1/neo/browse");
-      expect(Object.fromEntries(url.searchParams)).toEqual({ page: "0", api_key: NASA_KEY });
+      expect(url.origin + url.pathname).toBe("https://api.nasa.gov/neo/rest/v1/feed");
+      expect(Object.fromEntries(url.searchParams)).toEqual({ start_date: "2026-12-17", end_date: "2026-12-23", api_key: NASA_KEY });
       expect(upstreamInit().next).toEqual({ revalidate: 3600 });
+      expect(await res.json()).toEqual({ start: "2026-12-17", end: "2026-12-23", items: [] });
     });
 
-    it("forwards a valid page and ignores a client api_key", async () => {
-      await asteroidsGET(req("/api/nasa/asteroids?page=3&api_key=attacker"));
+    it("computes the end date across months and leap years", async () => {
+      fetchSpy.mockResolvedValue(okJson({}));
 
-      expect(Object.fromEntries(upstreamUrl().searchParams)).toEqual({ page: "3", api_key: NASA_KEY });
+      await asteroidsGET(req("/api/nasa/asteroids?start=2028-02-26"));
+
+      expect(upstreamUrl().searchParams.get("end_date")).toBe("2028-03-03");
     });
 
-    it.each(["-1", "1.5", "abc", "10001", ""])("returns 400 for page %j", async (page) => {
-      const res = await asteroidsGET(req(`/api/nasa/asteroids?page=${page}`));
+    it("ignores a client api_key or end_date", async () => {
+      fetchSpy.mockResolvedValue(okJson({}));
+
+      await asteroidsGET(req("/api/nasa/asteroids?start=2026-12-17&api_key=attacker&end_date=2027-12-31"));
+
+      expect(Object.fromEntries(upstreamUrl().searchParams)).toEqual({ start_date: "2026-12-17", end_date: "2026-12-23", api_key: NASA_KEY });
+    });
+
+    it("flattens the days, keeps only the UI fields and sorts by approach time", async () => {
+      fetchSpy.mockResolvedValue(
+        okJson({
+          links: { next: `http://api.nasa.gov/neo/rest/v1/feed?api_key=${NASA_KEY}` },
+          element_count: 3,
+          near_earth_objects: {
+            "2026-12-18": [neo("2", "2026-12-18", "2026-Dec-18 07:12", { is_potentially_hazardous_asteroid: true })],
+            "2026-12-17": [neo("3", "2026-12-17", "2026-Dec-17 23:59"), neo("1", "2026-12-17", "2026-Dec-17 01:00")],
+          },
+        })
+      );
+
+      const res = await asteroidsGET(req("/api/nasa/asteroids?start=2026-12-17"));
+      const text = await res.text();
+      const body = JSON.parse(text);
+
+      expect(text).not.toContain(NASA_KEY);
+      expect(body.items.map((a: { id: string }) => a.id)).toEqual(["1", "3", "2"]);
+      expect(body.items[2]).toEqual({
+        id: "2",
+        name: "(2)",
+        date: "2026-12-18",
+        time: "07:12",
+        diameterMinM: 10,
+        diameterMaxM: 22.5,
+        missKm: 6417364.98,
+        missLunar: 16.67,
+        velocityKmh: 37490.4,
+        hazardous: true,
+      });
+    });
+
+    it("drops objects without id or approach date and fills missing fields with defaults", async () => {
+      fetchSpy.mockResolvedValue(
+        okJson({
+          near_earth_objects: {
+            "2026-12-17": [
+              { name: "no id", close_approach_data: [{ close_approach_date: "2026-12-17" }] },
+              { id: "9", close_approach_data: [] },
+              { id: "10", close_approach_data: [{ close_approach_date: "2026-12-17" }] },
+            ],
+          },
+        })
+      );
+
+      const body = await (await asteroidsGET(req("/api/nasa/asteroids?start=2026-12-17"))).json();
+
+      expect(body.items).toEqual([
+        { id: "10", name: "10", date: "2026-12-17", time: "", diameterMinM: 0, diameterMaxM: 0, missKm: 0, missLunar: 0, velocityKmh: 0, hazardous: false },
+      ]);
+    });
+
+    it.each([
+      ["missing start", ""],
+      ["empty start", "?start="],
+      ["bad format", "?start=2026-12-1"],
+      ["impossible date", "?start=2026-02-30"],
+      ["month 13", "?start=2026-13-01"],
+      ["timestamp", "?start=2026-12-17T00:00:00Z"],
+      ["injected param", "?start=2026-12-17%26api_key%3Dx"],
+      ["before 1900", "?start=1899-12-31"],
+      ["after 2199", "?start=2200-01-01"],
+      ["script", "?start=%3Cscript%3E"],
+    ])("returns 400 for %s without calling NASA", async (_case, query) => {
+      const res = await asteroidsGET(req(`/api/nasa/asteroids${query}`));
 
       expect(res.status).toBe(400);
       expect(fetchSpy).not.toHaveBeenCalled();
     });
 
+    it.each([
+      [400, 502],
+      [429, 429],
+      [500, 502],
+    ])("maps upstream %i to %i without leaking the key", async (upstream, expected) => {
+      fetchSpy.mockResolvedValue(new Response(`error ${NASA_KEY}`, { status: upstream }));
+
+      const res = await asteroidsGET(req("/api/nasa/asteroids?start=2026-12-17"));
+
+      expect(res.status).toBe(expected);
+      expect(await res.text()).not.toContain(NASA_KEY);
+    });
+
     it("falls back to DEMO_KEY when NASA_API_KEY is not set", async () => {
       vi.stubEnv("NASA_API_KEY", undefined);
+      fetchSpy.mockResolvedValue(okJson({}));
 
-      await asteroidsGET(req("/api/nasa/asteroids"));
+      await asteroidsGET(req("/api/nasa/asteroids?start=2026-12-17"));
 
       expect(upstreamUrl().searchParams.get("api_key")).toBe("DEMO_KEY");
     });
   });
 
   describe("/api/nasa/asteroids/[id]", () => {
-    it("proxies a numeric asteroid id", async () => {
+    const approach = (date: string, epoch: number, body = "Earth") => ({
+      close_approach_date: date,
+      epoch_date_close_approach: epoch,
+      orbiting_body: body,
+      miss_distance: { lunar: "12.5" },
+      relative_velocity: { kilometers_per_hour: "50000.7" },
+    });
+
+    beforeEach(() => {
+      vi.useFakeTimers({ toFake: ["Date"] });
+      vi.setSystemTime(new Date("2026-12-17T00:00:00Z"));
+    });
+
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    it("proxies a numeric asteroid id with the server key and 1 day cache", async () => {
+      fetchSpy.mockResolvedValue(okJson({}));
+
       await callAsteroid("2000433");
 
       const url = upstreamUrl();
       expect(url.origin + url.pathname).toBe("https://api.nasa.gov/neo/rest/v1/neo/2000433");
       expect(url.searchParams.get("api_key")).toBe(NASA_KEY);
+      expect(upstreamInit().next).toEqual({ revalidate: 86400 });
+    });
+
+    it("returns the orbit data and only the next 3 future approaches to Earth", async () => {
+      const now = Date.parse("2026-12-17T00:00:00Z");
+      fetchSpy.mockResolvedValue(
+        okJson({
+          name: "433 Eros (A898 PA)",
+          nasa_jpl_url: "https://evil.example.com/phish",
+          absolute_magnitude_h: 10.39,
+          is_potentially_hazardous_asteroid: true,
+          estimated_diameter: { meters: { estimated_diameter_min: 22006.4, estimated_diameter_max: 49208.0 } },
+          links: { self: `http://api.nasa.gov/neo/rest/v1/neo/2000433?api_key=${NASA_KEY}` },
+          orbital_data: {
+            orbital_period: "642.97",
+            first_observation_date: "1893-10-29",
+            last_observation_date: "2021-05-13",
+            orbit_class: { orbit_class_type: "AMO", orbit_class_description: "Near-Earth asteroid orbits" },
+          },
+          close_approach_data: [
+            approach("1900-12-27", now - 1),
+            approach("2031-01-01", now + 4000),
+            approach("2027-01-01", now + 1000),
+            approach("2028-06-01", now + 2000, "Mars"),
+            approach("2029-01-01", now + 3000),
+            approach("2035-01-01", now + 5000),
+          ],
+        })
+      );
+
+      const res = await callAsteroid("2000433");
+      const text = await res.text();
+
+      expect(text).not.toContain(NASA_KEY);
+      expect(text).not.toContain("evil.example.com");
+      expect(JSON.parse(text)).toEqual({
+        id: "2000433",
+        name: "433 Eros (A898 PA)",
+        hazardous: true,
+        diameterMinM: 22006.4,
+        diameterMaxM: 49208.0,
+        absoluteMagnitude: 10.39,
+        orbitClass: "AMO",
+        orbitDescription: "Near-Earth asteroid orbits",
+        orbitalPeriodDays: 642.97,
+        firstObservation: "1893-10-29",
+        lastObservation: "2021-05-13",
+        nextApproaches: [
+          { date: "2027-01-01", missLunar: 12.5, velocityKmh: 50000.7 },
+          { date: "2029-01-01", missLunar: 12.5, velocityKmh: 50000.7 },
+          { date: "2031-01-01", missLunar: 12.5, velocityKmh: 50000.7 },
+        ],
+        jplUrl: "https://ssd.jpl.nasa.gov/tools/sbdb_lookup.html#/?sstr=2000433",
+      });
+    });
+
+    it("uses safe defaults when NASA omits fields", async () => {
+      fetchSpy.mockResolvedValue(okJson({ orbital_data: { orbital_period: "not a number" } }));
+
+      const body = await (await callAsteroid("42")).json();
+
+      expect(body).toMatchObject({
+        id: "42",
+        name: "42",
+        hazardous: false,
+        diameterMinM: 0,
+        absoluteMagnitude: null,
+        orbitClass: "",
+        orbitalPeriodDays: null,
+        firstObservation: "",
+        nextApproaches: [],
+      });
+    });
+
+    it("keeps a 404 from NASA as 404", async () => {
+      fetchSpy.mockResolvedValue(new Response("not found", { status: 404 }));
+
+      expect((await callAsteroid("999")).status).toBe(404);
     });
 
     it.each(["abc", "../admin", "..%2F..%2Fadmin", "1/../../x", "1234567890123", "", "https://evil.com"])(
