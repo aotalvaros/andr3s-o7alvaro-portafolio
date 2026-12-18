@@ -17,6 +17,16 @@ export default function Modal({ open, onClose, children, isCrollable = true, cla
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [open, onClose]);
 
+  // Mientras el modal está abierto, la rueda del mouse no mueve la página de atrás
+  useEffect(() => {
+    if (!open) return;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = previousOverflow;
+    };
+  }, [open]);
+
   return (
     <AnimatePresence>
       {open && (
@@ -42,7 +52,7 @@ export default function Modal({ open, onClose, children, isCrollable = true, cla
             >
               ✖
             </button>
-            <div className={`max-h-[60vh] ${isCrollable ? 'overflow-y-auto mt-2' : ''} pr-2 custom-scroll`}>
+            <div className={`max-h-[60vh] ${isCrollable ? 'overflow-y-auto overscroll-contain mt-2' : ''} pr-2 custom-scroll`}>
               {children}
             </div>
           </motion.div>
