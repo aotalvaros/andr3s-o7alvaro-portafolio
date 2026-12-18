@@ -34,8 +34,9 @@ const KEY_IN_URL = /([?&](?:api_key|appid)=)[^&"]*/g;
  * quitando la clave de cualquier enlace de la respuesta.
  * Nunca devuelve la URL ni el cuerpo de error de la API, porque podrían
  * incluir la clave. Conserva 404 y 429; el resto de errores es 502.
+ * `transform` permite devolver solo los campos que usa la UI.
  */
-export async function proxyJson(url: URL, revalidate: number) {
+export async function proxyJson<T>(url: URL, revalidate: number, transform?: (data: T) => unknown) {
   try {
     const response = await fetch(url, { next: { revalidate } });
     if (!response.ok) {
@@ -43,7 +44,8 @@ export async function proxyJson(url: URL, revalidate: number) {
       return NextResponse.json({ error: "Upstream error" }, { status });
     }
     const body = (await response.text()).replace(KEY_IN_URL, "$1REDACTED");
-    return NextResponse.json(JSON.parse(body));
+    const data = JSON.parse(body) as T;
+    return NextResponse.json(transform ? transform(data) : data);
   } catch {
     return NextResponse.json({ error: "Upstream unavailable" }, { status: 502 });
   }
