@@ -1,11 +1,11 @@
 import { useRef, useState } from "react";
 import { PokemonModalProps } from "../interfaces/PokemonModalProps.interface";
 import { IEvolutionchain, IPokemon } from "@/services/pokemon/models/pokemon.interface";
+import { sortEvolutionChain } from "../utils/evolutionChain";
 
-// Cadena de evolución ordenada por id (copia: no muta la prop).
+// Cadena de evolución en su orden real (copia: no muta la prop).
 const buildEvolutionChain = (pokemon: IPokemon): IEvolutionchain[] =>
-    [...(pokemon.pokemon_v2_pokemonspecy?.pokemon_v2_evolutionchain?.pokemon_v2_pokemonspecies ?? [])]
-        .sort((a, b) => a.id - b.id);
+    sortEvolutionChain(pokemon.pokemonspecy?.evolutionchain?.pokemonspecies ?? []);
 
 export const usePokemonModal = ({ pokemon }: PokemonModalProps) => {
 
@@ -40,9 +40,9 @@ export const usePokemonModal = ({ pokemon }: PokemonModalProps) => {
             ...currentPokemon,
             id: nextEvolution.id,
             name: nextEvolution.name,
-            pokemon_v2_pokemonsprites: nextEvolution.pokemon_v2_pokemons[0].pokemon_v2_pokemonsprites,
-            pokemon_v2_pokemonspecy: nextEvolution.pokemon_v2_pokemons[0].pokemon_v2_pokemonspecy,
-            pokemon_v2_pokemonstats: nextEvolution.pokemon_v2_pokemons[0].pokemon_v2_pokemonstats,
+            pokemonsprites: nextEvolution.pokemons[0].pokemonsprites,
+            pokemonspecy: nextEvolution.pokemons[0].pokemonspecy,
+            pokemonstats: nextEvolution.pokemons[0].pokemonstats,
         });
         setCurrentEvolutionIndex(currentEvolutionIndex + 1);
         setIsEvolving(false);

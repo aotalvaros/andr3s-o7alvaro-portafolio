@@ -5,42 +5,33 @@ import { act, renderHook } from "@testing-library/react";
 import {
   IPokemon,
   IEvolutionchain,
-  IPokemonV2Pokemonstat,
-  PokemonV2Pokemonsprite,
+  IPokemonStat,
+  IPokemonSprite,
 } from '@/services/pokemon/models/pokemon.interface';
 
 // Mock data
-const createSprite = (front_default: string): PokemonV2Pokemonsprite => ({
-  sprites: {
-    front_default,
-    front_shiny: '',
-    back_default: '',
-    back_shiny: '',
-    back_female: null,
-    front_female: null,
-    back_shiny_female: null,
-    front_shiny_female: null,
-  },
+const createSprite = (front_default: string): IPokemonSprite => ({
+  sprites: front_default,
 });
 
 const createSpecies = (
   id: number,
   name: string,
   description: string,
-  stats: IPokemonV2Pokemonstat[]
+  stats: IPokemonStat[]
 ): IEvolutionchain => ({
   id,
   name,
-  pokemon_v2_pokemons: [
+  pokemons: [
     {
       id,
       name,
-      pokemon_v2_pokemonsprites: [createSprite(`https://example.com/${name}.png`)],
-      pokemon_v2_pokemonspecy: {
-        pokemon_v2_pokemonspeciesflavortexts: [{ flavor_text: description }],
-        pokemon_v2_evolutionchain: { pokemon_v2_pokemonspecies: [] },
+      pokemonsprites: [createSprite(`https://example.com/${name}.png`)],
+      pokemonspecy: {
+        pokemonspeciesflavortexts: [{ flavor_text: description }],
+        evolutionchain: { pokemonspecies: [] },
       },
-      pokemon_v2_pokemonstats: stats,
+      pokemonstats: stats,
     },
   ],
 });
@@ -48,12 +39,12 @@ const createSpecies = (
 const mockPokemonSprites = [createSprite('https://example.com/pichu.png')];
 
 const mockPokemonStats = [
-  { base_stat: 20, pokemon_v2_stat: { name: 'hp' } },
-  { base_stat: 40, pokemon_v2_stat: { name: 'attack' } },
-  { base_stat: 15, pokemon_v2_stat: { name: 'defense' } },
-  { base_stat: 35, pokemon_v2_stat: { name: 'special-attack' } },
-  { base_stat: 35, pokemon_v2_stat: { name: 'special-defense' } },
-  { base_stat: 60, pokemon_v2_stat: { name: 'speed' } },
+  { base_stat: 20, stat: { name: 'hp' } },
+  { base_stat: 40, stat: { name: 'attack' } },
+  { base_stat: 15, stat: { name: 'defense' } },
+  { base_stat: 35, stat: { name: 'special-attack' } },
+  { base_stat: 35, stat: { name: 'special-defense' } },
+  { base_stat: 60, stat: { name: 'speed' } },
 ];
 
 const mockPichuSpecies = createSpecies(
@@ -68,9 +59,9 @@ const mockPikachuSpecies = createSpecies(
   'pikachu',
   'When several of these Pokémon gather, their electricity could build and cause lightning storms.',
   [
-    { base_stat: 35, pokemon_v2_stat: { name: 'hp' } },
-    { base_stat: 55, pokemon_v2_stat: { name: 'attack' } },
-    { base_stat: 40, pokemon_v2_stat: { name: 'defense' } },
+    { base_stat: 35, stat: { name: 'hp' } },
+    { base_stat: 55, stat: { name: 'attack' } },
+    { base_stat: 40, stat: { name: 'defense' } },
   ]
 );
 
@@ -79,31 +70,33 @@ const mockRaichuSpecies = createSpecies(
   'raichu',
   'Its long tail serves as a ground to protect itself from its own high-voltage power.',
   [
-    { base_stat: 60, pokemon_v2_stat: { name: 'hp' } },
-    { base_stat: 90, pokemon_v2_stat: { name: 'attack' } },
-    { base_stat: 55, pokemon_v2_stat: { name: 'defense' } },
+    { base_stat: 60, stat: { name: 'hp' } },
+    { base_stat: 90, stat: { name: 'attack' } },
+    { base_stat: 55, stat: { name: 'defense' } },
   ]
 );
 
+// Estas especies no traen evolves_from_species_id: la cadena cae al orden por id (respaldo).
+// El orden real (pichu > pikachu > raichu) se prueba en 'Real evolution order'.
 const mockPokemon: IPokemon = {
   id: 25,
   name: 'pikachu',
   height: 4,
   weight: 60,
-  pokemon_v2_pokemonsprites: mockPokemonSprites,
-  pokemon_v2_pokemonspecy: {
-    pokemon_v2_evolutionchain: {
-      pokemon_v2_pokemonspecies: [
+  pokemonsprites: mockPokemonSprites,
+  pokemonspecy: {
+    evolutionchain: {
+      pokemonspecies: [
         mockPichuSpecies,
         mockPikachuSpecies,
         mockRaichuSpecies,
       ],
     },
-    pokemon_v2_pokemonspeciesflavortexts: [{ flavor_text: 'Test description' }],
+    pokemonspeciesflavortexts: [{ flavor_text: 'Test description' }],
   },
-  pokemon_v2_pokemonstats: mockPokemonStats,
-  pokemon_v2_pokemontypes: [{ pokemon_v2_type: { name: 'electric' } }],
-  pokemon_v2_pokemonmoves: [],
+  pokemonstats: mockPokemonStats,
+  pokemontypes: [{ type: { name: 'electric' } }],
+  pokemonmoves: [],
 };
 
 describe('usePokemonModal', () => {
@@ -169,6 +162,54 @@ describe('usePokemonModal', () => {
     });
   });
 
+  describe('Real evolution order (evolves_from_species_id)', () => {
+    // Datos como los devuelve PokeAPI: pichu (#172) es la base de la cadena
+    const realChainPokemon: IPokemon = {
+      ...mockPokemon,
+      pokemonspecy: {
+        ...mockPokemon.pokemonspecy!,
+        evolutionchain: {
+          pokemonspecies: [
+            { ...mockPichuSpecies, evolves_from_species_id: null },
+            { ...mockPikachuSpecies, evolves_from_species_id: 172 },
+            { ...mockRaichuSpecies, evolves_from_species_id: 25 },
+          ],
+        },
+      },
+    };
+
+    it('orders the chain as pichu > pikachu > raichu', () => {
+      const { result } = renderHook(() => usePokemonModal({ pokemon: realChainPokemon }));
+
+      expect(result.current.evolutionChain.map((s) => s.name)).toEqual(['pichu', 'pikachu', 'raichu']);
+      expect(result.current.currentEvolutionIndex).toBe(1);
+      expect(result.current.canEvolve).toBe(true);
+    });
+
+    it('evolves pikachu into raichu (not into pichu) and then stops', async () => {
+      const { result } = renderHook(() => usePokemonModal({ pokemon: realChainPokemon }));
+
+      await evolveAndWait(result);
+
+      expect(result.current.currentPokemon.name).toBe('raichu');
+      expect(result.current.currentPokemon.id).toBe(26);
+      expect(result.current.canEvolve).toBe(false);
+    });
+
+    it('lets pichu evolve twice up to raichu', async () => {
+      const pichu: IPokemon = { ...realChainPokemon, id: 172, name: 'pichu' };
+      const { result } = renderHook(() => usePokemonModal({ pokemon: pichu }));
+      expect(result.current.currentEvolutionIndex).toBe(0);
+
+      await evolveAndWait(result);
+      expect(result.current.currentPokemon.name).toBe('pikachu');
+
+      await evolveAndWait(result);
+      expect(result.current.currentPokemon.name).toBe('raichu');
+      expect(result.current.canEvolve).toBe(false);
+    });
+  });
+
   describe('Evolution Chain Processing', () => {
     it('should build evolution chain from pokemon data', () => {
       const { result } = renderHook(() => usePokemonModal({ pokemon: mockPokemon }));
@@ -182,10 +223,10 @@ describe('usePokemonModal', () => {
     it('should sort evolution chain by ID (ascending)', () => {
       const unsortedPokemon: IPokemon = {
         ...mockPokemon,
-        pokemon_v2_pokemonspecy: {
-          ...mockPokemon.pokemon_v2_pokemonspecy!,
-          pokemon_v2_evolutionchain: {
-            pokemon_v2_pokemonspecies: [
+        pokemonspecy: {
+          ...mockPokemon.pokemonspecy!,
+          evolutionchain: {
+            pokemonspecies: [
               mockRaichuSpecies, // ID 26
               mockPichuSpecies,  // ID 172
               mockPikachuSpecies, // ID 25
@@ -204,10 +245,10 @@ describe('usePokemonModal', () => {
     it('should handle single evolution chain', () => {
       const singleEvolutionPokemon: IPokemon = {
         ...mockPokemon,
-        pokemon_v2_pokemonspecy: {
-          ...mockPokemon.pokemon_v2_pokemonspecy!,
-          pokemon_v2_evolutionchain: {
-            pokemon_v2_pokemonspecies: [mockPikachuSpecies],
+        pokemonspecy: {
+          ...mockPokemon.pokemonspecy!,
+          evolutionchain: {
+            pokemonspecies: [mockPikachuSpecies],
           },
         },
       };
@@ -221,10 +262,10 @@ describe('usePokemonModal', () => {
     it('should handle empty evolution chain', () => {
       const noEvolutionPokemon: IPokemon = {
         ...mockPokemon,
-        pokemon_v2_pokemonspecy: {
-          ...mockPokemon.pokemon_v2_pokemonspecy!,
-          pokemon_v2_evolutionchain: {
-            pokemon_v2_pokemonspecies: [],
+        pokemonspecy: {
+          ...mockPokemon.pokemonspecy!,
+          evolutionchain: {
+            pokemonspecies: [],
           },
         },
       };

@@ -16,48 +16,41 @@ describe("PokemonStats", () => {
         name: "pikachu",
         height: 4,
         weight: 60,
-        pokemon_v2_pokemontypes: [{ pokemon_v2_type: { name: "electric" } }],
-        pokemon_v2_pokemonsprites: [
+        pokemontypes: [{ type: { name: "electric" } }],
+        pokemonsprites: [
           {
-            sprites: {
-              other: {
-                "official-artwork": {
-                  front_default: "https://example.com/pikachu-artwork.png",
-                },
-              },
-              front_default: "https://example.com/pikachu-default.png",
-            },
+            sprites: "https://example.com/pikachu-artwork.png",
           },
         ],
-        pokemon_v2_pokemonstats: [
+        pokemonstats: [
           {
             base_stat: 35,
-            pokemon_v2_stat: {
+            stat: {
               name: "hp",
             },
           },
           {
             base_stat: 55,
-            pokemon_v2_stat: {
+            stat: {
               name: "attack",
             },
           },
           {
             base_stat: 40,
-            pokemon_v2_stat: {
+            stat: {
               name: "defense",
             },
           },
         ],
-        pokemon_v2_pokemonspecy: {
-          pokemon_v2_pokemonspeciesflavortexts: [
+        pokemonspecy: {
+          pokemonspeciesflavortexts: [
             {
               flavor_text:
                 "Este Pokémon tiene sacos de electricidad en sus mejillas.",
             },
           ],
-          pokemon_v2_evolutionchain: {
-            pokemon_v2_pokemonspecies: [
+          evolutionchain: {
+            pokemonspecies: [
               {
                 id: 172,
                 name: "pichu",

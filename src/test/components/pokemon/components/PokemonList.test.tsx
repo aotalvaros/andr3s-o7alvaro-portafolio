@@ -8,47 +8,45 @@ import { usePokeApi } from "@/components/pokemon/hooks/usePokeApi";
 import { type FetchPokemonListResponse } from "@/services/pokemon/pokeApi.service";
 
 const mockPokemon: FetchPokemonListResponse = {
-  pokemon_v2_pokemon:[
+  pokemon:[
     {
       id: 1,
       name: "bulbasaur",
       height: 7,
-      pokemon_v2_pokemonmoves:[
+      pokemonmoves:[
         {
-          pokemon_v2_move: { name: "tackle" }
+          move: { name: "tackle" }
         },
         {
-          pokemon_v2_move: { name: "vine whip" }
+          move: { name: "vine whip" }
         }
       ],
-      pokemon_v2_pokemonsprites:[
+      pokemonsprites:[
         {
-          sprites:{
-            front_default: "bulbasaur.png"
-          }
+          sprites: "bulbasaur.png"
         }
       ],
-      pokemon_v2_pokemonspecy:{
-        pokemon_v2_evolutionchain:{
-          pokemon_v2_pokemonspecies:[
+      pokemonspecy:{
+        evolutionchain:{
+          pokemonspecies:[
             { name: "bulbasaur", id: 1 },
             { name: "ivysaur", id: 2 },
             { name: "venusaur", id: 3 },
           ]
         },
-        pokemon_v2_pokemonspeciesflavortexts:[
+        pokemonspeciesflavortexts:[
           {
             flavor_text: "A strange seed was planted on its back at birth. The plant sprouts and grows with this POKéMON."
           }
         ]
       },
-      pokemon_v2_pokemonstats:[
+      pokemonstats:[
         {
-          pokemon_v2_stat: { name: "hp" },
+          stat: { name: "hp" },
           base_stat: 45
         },
         {
-          pokemon_v2_stat: { name: "attack" },
+          stat: { name: "attack" },
           base_stat: 49
         }
       ]
@@ -57,48 +55,46 @@ const mockPokemon: FetchPokemonListResponse = {
       id: 25,
       name: "pikachu",
       height: 4,
-      pokemon_v2_pokemonmoves:[
+      pokemonmoves:[
         {
-          pokemon_v2_move: { name: "thunder shock" }
+          move: { name: "thunder shock" }
         },
         {
-          pokemon_v2_move: { name: "quick attack" }
+          move: { name: "quick attack" }
         }
       ],
-      pokemon_v2_pokemonsprites:[
+      pokemonsprites:[
         {
-          sprites:{
-            front_default: "pikachu.png"
-          }
+          sprites: "pikachu.png"
         }
       ],
-      pokemon_v2_pokemonspecy:{
-        pokemon_v2_evolutionchain:{
-          pokemon_v2_pokemonspecies:[
+      pokemonspecy:{
+        evolutionchain:{
+          pokemonspecies:[
             { name: "pichu", id: 172 },
             { name: "pikachu", id: 25 },
             { name: "raichu", id: 26 },
           ]
         },
-        pokemon_v2_pokemonspeciesflavortexts:[
+        pokemonspeciesflavortexts:[
           {
             flavor_text: "When several of these POKéMON gather, their electricity could build and cause lightning storms."
           }
         ]
       },
-      pokemon_v2_pokemonstats:[
+      pokemonstats:[
         {
-          pokemon_v2_stat: { name: "hp" },
+          stat: { name: "hp" },
           base_stat: 35
         },
         {
-          pokemon_v2_stat: { name: "attack" },
+          stat: { name: "attack" },
           base_stat: 55
         }
       ]
     },
   ],
-  pokemon_v2_pokemon_aggregate: {
+  pokemon_aggregate: {
       aggregate: { count: 2 },
     },
 } as FetchPokemonListResponse;
@@ -277,7 +273,7 @@ describe("PokemonList", () => {
     });
 
     it("should handle empty pokemon data array", () => {
-      vi.mocked(usePokeApi).mockReturnValue(createMockHookReturn({ data: { pokemon_v2_pokemon: [] } }));
+      vi.mocked(usePokeApi).mockReturnValue(createMockHookReturn({ data: { pokemon: [] } }));
 
       render(<PokemonList />);
 
@@ -339,11 +335,11 @@ describe("PokemonList", () => {
       const firstCard = screen.getAllByTestId("pokemon-card")[0];
       await user.click(firstCard);
 
-      expect(mockSetSelectedPokemon).toHaveBeenCalledWith(mockPokemon.pokemon_v2_pokemon[0]);
+      expect(mockSetSelectedPokemon).toHaveBeenCalledWith(mockPokemon.pokemon[0]);
     });
 
     it("should render modal when a pokemon is selected", () => {
-      const selectedPokemon = mockPokemon.pokemon_v2_pokemon[0];
+      const selectedPokemon = mockPokemon.pokemon[0];
 
       vi.mocked(usePokeApi).mockReturnValue(createMockHookReturn({ selectedPokemon }));
 
@@ -353,7 +349,7 @@ describe("PokemonList", () => {
     });
 
     it("should pass open prop as true to Modal when pokemon is selected", () => {
-      vi.mocked(usePokeApi).mockReturnValue(createMockHookReturn({ selectedPokemon: mockPokemon.pokemon_v2_pokemon[0] }));
+      vi.mocked(usePokeApi).mockReturnValue(createMockHookReturn({ selectedPokemon: mockPokemon.pokemon[0] }));
 
       render(<PokemonList />);
 
@@ -365,7 +361,7 @@ describe("PokemonList", () => {
       const user = userEvent.setup();
       const mockSetSelectedPokemon = vi.fn();
 
-      vi.mocked(usePokeApi).mockReturnValue(createMockHookReturn({ selectedPokemon: mockPokemon.pokemon_v2_pokemon[0], setSelectedPokemon: mockSetSelectedPokemon }));
+      vi.mocked(usePokeApi).mockReturnValue(createMockHookReturn({ selectedPokemon: mockPokemon.pokemon[0], setSelectedPokemon: mockSetSelectedPokemon }));
       render(<PokemonList />);
 
       const closeButton = screen.getByTestId("modal-close");
@@ -375,7 +371,7 @@ describe("PokemonList", () => {
     });
 
     it("should apply correct className to Modal", () => {
-      vi.mocked(usePokeApi).mockReturnValue(createMockHookReturn({ selectedPokemon: mockPokemon.pokemon_v2_pokemon[0] })); 
+      vi.mocked(usePokeApi).mockReturnValue(createMockHookReturn({ selectedPokemon: mockPokemon.pokemon[0] })); 
 
       render(<PokemonList />);
 
@@ -397,10 +393,10 @@ describe("PokemonList", () => {
       const firstCard = screen.getAllByTestId("pokemon-card")[0];
       await user.click(firstCard);
 
-      expect(mockSetSelectedPokemon).toHaveBeenCalledWith(mockPokemon.pokemon_v2_pokemon[0]);
+      expect(mockSetSelectedPokemon).toHaveBeenCalledWith(mockPokemon.pokemon[0]);
 
       // Simulate pokemon selection
-      vi.mocked(usePokeApi).mockReturnValue(createMockHookReturn({ selectedPokemon: mockPokemon.pokemon_v2_pokemon[0], setSelectedPokemon: mockSetSelectedPokemon }));
+      vi.mocked(usePokeApi).mockReturnValue(createMockHookReturn({ selectedPokemon: mockPokemon.pokemon[0], setSelectedPokemon: mockSetSelectedPokemon }));
       rerender(<PokemonList />);
 
       expect(screen.getByTestId("modal")).toBeInTheDocument();
@@ -431,13 +427,13 @@ describe("PokemonList", () => {
       const cards = screen.getAllByTestId("pokemon-card");
 
       await user.click(cards[0]);
-      expect(mockSetSelectedPokemon).toHaveBeenCalledWith(mockPokemon.pokemon_v2_pokemon[0]);
+      expect(mockSetSelectedPokemon).toHaveBeenCalledWith(mockPokemon.pokemon[0]);
 
       await user.click(cards[1]);
-      expect(mockSetSelectedPokemon).toHaveBeenCalledWith(mockPokemon.pokemon_v2_pokemon[1]);
+      expect(mockSetSelectedPokemon).toHaveBeenCalledWith(mockPokemon.pokemon[1]);
 
       await user.click(cards[2]);
-      expect(mockSetSelectedPokemon).toHaveBeenCalledWith(mockPokemon.pokemon_v2_pokemon[1]);
+      expect(mockSetSelectedPokemon).toHaveBeenCalledWith(mockPokemon.pokemon[1]);
 
       expect(mockSetSelectedPokemon).toHaveBeenCalledTimes(3);
     });
@@ -445,7 +441,7 @@ describe("PokemonList", () => {
 
   describe("Edge Cases", () => {
     it("should handle single pokemon in data array", () => {
-      vi.mocked(usePokeApi).mockReturnValue(createMockHookReturn({ pokemonData: [mockPokemon.pokemon_v2_pokemon[0]] }));
+      vi.mocked(usePokeApi).mockReturnValue(createMockHookReturn({ pokemonData: [mockPokemon.pokemon[0]] }));
 
       render(<PokemonList />);
 

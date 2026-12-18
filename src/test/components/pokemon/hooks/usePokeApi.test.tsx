@@ -1,6 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { usePokeApi } from "@/components/pokemon/hooks/usePokeApi";
-import { fetchPokemonList } from "@/services/pokemon/pokeApi.service";
+import { fetchPokemonList, PokeApiRateLimitError } from "@/services/pokemon/pokeApi.service";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { act, renderHook, waitFor } from "@testing-library/react";
@@ -25,46 +25,37 @@ const createMockPokemon = (id: number, name: string): IPokemon => ({
   name,
   height: 10,
   weight: 100,
-  pokemon_v2_pokemontypes: [
+  pokemontypes: [
     {
-      pokemon_v2_type: {
+      type: {
         name: 'grass',
       },
     },
   ],
-  pokemon_v2_pokemonsprites: [
+  pokemonsprites: [
     {
-      sprites: {
-        front_default: `https://example.com/${name}-front.png`,
-        front_shiny: '',
-        back_default: '',
-        back_shiny: '',
-        back_female: null,
-        front_female: null,
-        back_shiny_female: null,
-        front_shiny_female: null,
-      },
+      sprites: `https://example.com/${name}-front.png`,
     },
   ],
-  pokemon_v2_pokemonstats: [
+  pokemonstats: [
     {
       base_stat: 45,
-      pokemon_v2_stat: {
+      stat: {
         name: 'hp',
       },
     },
   ],
-  pokemon_v2_pokemonspecy: {
-    pokemon_v2_pokemonspeciesflavortexts: [
+  pokemonspecy: {
+    pokemonspeciesflavortexts: [
       {
         flavor_text: `A ${name} pokemon description.`,
       },
     ],
-    pokemon_v2_evolutionchain: {
-      pokemon_v2_pokemonspecies: [],
+    evolutionchain: {
+      pokemonspecies: [],
     },
   },
-  pokemon_v2_pokemonmoves: [],
+  pokemonmoves: [],
 });
 
 const mockPokemonList = [
@@ -79,8 +70,8 @@ const createMockResponse = (
   pokemonList: IPokemon[],
   totalCount: number
 ) => ({
-  pokemon_v2_pokemon: pokemonList,
-  pokemon_v2_pokemon_aggregate: {
+  pokemon: pokemonList,
+  pokemon_aggregate: {
     aggregate: {
       count: totalCount,
     },
@@ -176,8 +167,8 @@ describe('usePokeApi', () => {
         expect(result.current.isSuccess).toBe(true);
       });
 
-      expect(result.current.data?.pokemon_v2_pokemon).toHaveLength(5);
-      expect(result.current.data?.pokemon_v2_pokemon[0].name).toBe('bulbasaur');
+      expect(result.current.data?.pokemon).toHaveLength(5);
+      expect(result.current.data?.pokemon[0].name).toBe('bulbasaur');
     });
 
     it('should handle loading state', () => {
@@ -553,6 +544,46 @@ describe('usePokeApi', () => {
         );
       });
     });
+
+    it('should wait for the user to stop typing before querying (debounce)', async () => {
+      const { Wrapper } = createWrapper();
+      mockFetchPokemonList.mockResolvedValue(createMockResponse(mockPokemonList, 50));
+
+      const { result } = renderHook(() => usePokeApi(10), { wrapper: Wrapper });
+      await waitFor(() => expect(result.current.isSuccess).toBe(true));
+      expect(mockFetchPokemonList).toHaveBeenCalledTimes(1);
+
+      // Cada tecla en un render distinto, como al escribir en el input
+      act(() => result.current.handleSearchChange('p'));
+      act(() => result.current.handleSearchChange('pi'));
+      act(() => result.current.handleSearchChange('pik'));
+
+      // Antes de que pase el debounce no se consulta nada nuevo
+      expect(mockFetchPokemonList).toHaveBeenCalledTimes(1);
+
+      await waitFor(() => expect(mockFetchPokemonList).toHaveBeenCalledTimes(2));
+      expect(mockFetchPokemonList).toHaveBeenLastCalledWith(
+        expect.any(String),
+        expect.objectContaining({ name: '%pik%', offset: 0 })
+      );
+    });
+
+    it('should ignore surrounding spaces in the search term', async () => {
+      const { Wrapper } = createWrapper();
+      mockFetchPokemonList.mockResolvedValue(createMockResponse(mockPokemonList, 50));
+
+      const { result } = renderHook(() => usePokeApi(10), { wrapper: Wrapper });
+      await waitFor(() => expect(result.current.isSuccess).toBe(true));
+
+      act(() => result.current.handleSearchChange('  mew  '));
+
+      await waitFor(() =>
+        expect(mockFetchPokemonList).toHaveBeenLastCalledWith(
+          expect.any(String),
+          expect.objectContaining({ name: '%mew%' })
+        )
+      );
+    });
   });
 
   // ──────────── SELECTED POKEMON TESTS ────────────
@@ -658,16 +689,16 @@ describe('usePokeApi', () => {
 
       await waitFor(() => {
         const cache = queryClient.getQueryCache();
-        const query = cache.find({ queryKey: ['paginatedSearchByName', '', 1] });
+        const query = cache.find({ queryKey: ['paginatedSearchByName', '', 1, 10] });
         expect(query).toBeDefined();
       });
 
       const cache = queryClient.getQueryCache();
-      const query = cache.find({ queryKey: ['paginatedSearchByName', '', 1] });
-      
-      // staleTime is set to 1000 * 60 = 60000ms
+      const query = cache.find({ queryKey: ['paginatedSearchByName', '', 1, 10] });
+
+      // staleTime de 30 min: los datos de Pokémon casi no cambian y PokeAPI limita a 100 llamadas/hora
       // staleTime no está en el tipo QueryOptions, pero sí en las opciones en tiempo de ejecución
-      expect((query?.options as { staleTime?: number } | undefined)?.staleTime).toBe(60000);
+      expect((query?.options as { staleTime?: number } | undefined)?.staleTime).toBe(30 * 60 * 1000);
     });
 
     it('should not refetch on window focus', async () => {
@@ -688,36 +719,34 @@ describe('usePokeApi', () => {
       expect(mockFetchPokemonList).toHaveBeenCalledTimes(1);
     });
 
-    it('should retry failed requests up to 3 times', async () => {
-      createWrapper();
-      
-      // Create a query client with retry enabled
+    // QueryClient con reintentos rápidos: la opción `retry` del hook prevalece sobre la del cliente
+    const createRetryWrapper = () => {
       const retryQueryClient = new QueryClient({
-        defaultOptions: {
-          queries: {
-            retry: 3,
-            retryDelay: 0,
-          },
-        },
+        defaultOptions: { queries: { retry: 3, retryDelay: 0 } },
       });
-
       const RetryWrapper = ({ children }: { children: ReactNode }) => (
-        <QueryClientProvider client={retryQueryClient}>
-          {children}
-        </QueryClientProvider>
+        <QueryClientProvider client={retryQueryClient}>{children}</QueryClientProvider>
       );
+      return RetryWrapper;
+    };
 
+    it('should retry a failed request only once', async () => {
       mockFetchPokemonList.mockRejectedValue(new Error('Network error'));
 
-      renderHook(() => usePokeApi(10), { wrapper: RetryWrapper });
+      const { result } = renderHook(() => usePokeApi(10), { wrapper: createRetryWrapper() });
 
-      await waitFor(
-        () => {
-          // 1 initial + 3 retries = 4 total attempts
-          expect(mockFetchPokemonList).toHaveBeenCalledTimes(4);
-        },
-        { timeout: 3000 }
-      );
+      await waitFor(() => expect(result.current.isError).toBe(true));
+      // 1 intento + 1 reintento
+      expect(mockFetchPokemonList).toHaveBeenCalledTimes(2);
+    });
+
+    it('should not retry when PokeAPI rate limit is reached (429)', async () => {
+      mockFetchPokemonList.mockRejectedValue(new PokeApiRateLimitError());
+
+      const { result } = renderHook(() => usePokeApi(10), { wrapper: createRetryWrapper() });
+
+      await waitFor(() => expect(result.current.isError).toBe(true));
+      expect(mockFetchPokemonList).toHaveBeenCalledTimes(1);
     });
   });
 
@@ -733,7 +762,7 @@ describe('usePokeApi', () => {
         expect(result.current.isSuccess).toBe(true);
       });
 
-      expect(result.current.data?.pokemon_v2_pokemon).toHaveLength(0);
+      expect(result.current.data?.pokemon).toHaveLength(0);
       expect(result.current.totalCount).toBe(0);
       expect(result.current.totalPages).toBe(0);
     });
@@ -750,7 +779,7 @@ describe('usePokeApi', () => {
         expect(result.current.isSuccess).toBe(true);
       });
 
-      expect(result.current.data?.pokemon_v2_pokemon).toHaveLength(1);
+      expect(result.current.data?.pokemon).toHaveLength(1);
       expect(result.current.totalCount).toBe(1);
       expect(result.current.totalPages).toBe(1);
     });
@@ -776,8 +805,8 @@ describe('usePokeApi', () => {
     it('should handle missing aggregate count', async () => {
       const { Wrapper } = createWrapper();
       mockFetchPokemonList.mockResolvedValue({
-        pokemon_v2_pokemon: mockPokemonList,
-        pokemon_v2_pokemon_aggregate: {
+        pokemon: mockPokemonList,
+        pokemon_aggregate: {
           aggregate: null,
         },
       } as any);
@@ -795,8 +824,8 @@ describe('usePokeApi', () => {
     it('should handle undefined aggregate', async () => {
       const { Wrapper } = createWrapper();
       mockFetchPokemonList.mockResolvedValue({
-        pokemon_v2_pokemon: mockPokemonList,
-        pokemon_v2_pokemon_aggregate: undefined,
+        pokemon: mockPokemonList,
+        pokemon_aggregate: undefined,
       } as any);
 
       const { result } = renderHook(() => usePokeApi(10), { wrapper: Wrapper });
@@ -909,7 +938,7 @@ describe('usePokeApi', () => {
       });
 
       await waitFor(() => {
-        expect(result.current.data?.pokemon_v2_pokemon[0].name).toBe('charmander');
+        expect(result.current.data?.pokemon[0].name).toBe('charmander');
       });
 
       expect(result.current.page).toBe(1);
@@ -948,7 +977,7 @@ describe('usePokeApi', () => {
         { timeout: 3000 }
       );
 
-      expect(result.current.data?.pokemon_v2_pokemon).toHaveLength(5);
+      expect(result.current.data?.pokemon).toHaveLength(5);
     });
   });
 
