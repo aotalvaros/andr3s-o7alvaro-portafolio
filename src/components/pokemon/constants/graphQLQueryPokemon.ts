@@ -1,6 +1,6 @@
 export const SEARCH_POKEMONS_PAGINATED = `
   query SearchPokemonsPaginated($name: String!, $limit: Int!, $offset: Int!) {
-    pokemon_v2_pokemon(
+    pokemon(
       where: { name: { _ilike: $name } }
       limit: $limit
       offset: $offset
@@ -9,53 +9,54 @@ export const SEARCH_POKEMONS_PAGINATED = `
       name
       height
       weight
-      pokemon_v2_pokemontypes {
-        pokemon_v2_type {
+      pokemontypes {
+        type {
           name
         }
       }
-      pokemon_v2_pokemonsprites {
-        sprites
+      pokemonsprites {
+        sprites(path: "other.official-artwork.front_default")
       }
-      pokemon_v2_pokemonstats {
+      pokemonstats {
         base_stat
-        pokemon_v2_stat {
+        stat {
           name
         }
       }
-      pokemon_v2_pokemonmoves(limit: 2) {
-        pokemon_v2_move {
+      pokemonmoves(limit: 2) {
+        move {
           name
         }
       }
-      pokemon_v2_pokemonspecy {
-        pokemon_v2_pokemonspeciesflavortexts(
+      pokemonspecy {
+        pokemonspeciesflavortexts(
           where: { language_id: { _eq: 7 } }
           limit: 4
         ) {
           flavor_text
         }
-        pokemon_v2_evolutionchain {
-          pokemon_v2_pokemonspecies {
+        evolutionchain {
+          pokemonspecies {
             name
             id
-            pokemon_v2_pokemons{
+            evolves_from_species_id
+            pokemons(order_by: { id: asc }, limit: 1) {
               id
               name
-              pokemon_v2_pokemonsprites {
-                sprites
+              pokemonsprites {
+                sprites(path: "other.official-artwork.front_default")
               }
-              pokemon_v2_pokemonspecy {
-                pokemon_v2_pokemonspeciesflavortexts(
+              pokemonspecy {
+                pokemonspeciesflavortexts(
                   where: { language_id: { _eq: 7 } }
                   limit: 4
                 ) {
                   flavor_text
                 }
               }
-              pokemon_v2_pokemonstats {
+              pokemonstats {
                 base_stat
-                pokemon_v2_stat {
+                stat {
                   name
                 }
               }
@@ -64,7 +65,7 @@ export const SEARCH_POKEMONS_PAGINATED = `
         }
       }
     }
-    pokemon_v2_pokemon_aggregate(where: { name: { _ilike: $name } }) {
+    pokemon_aggregate(where: { name: { _ilike: $name } }) {
       aggregate {
         count
       }

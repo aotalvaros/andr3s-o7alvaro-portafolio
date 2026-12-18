@@ -12,60 +12,56 @@ const mockPokemon: IPokemon = {
   name: 'pikachu',
   height: 4,
   weight: 60,
-  pokemon_v2_pokemontypes: [
-    { pokemon_v2_type: { name: 'electric' } }
+  pokemontypes: [
+    { type: { name: 'electric' } }
   ],
-  pokemon_v2_pokemonsprites: [
+  pokemonsprites: [
     {
-      sprites: {
-        other: {
-          'official-artwork': {
-            front_default: 'https://example.com/pikachu-artwork.png'
-          }
-        },
-        front_default: 'https://example.com/pikachu-default.png'
-      }
+      sprites: 'https://example.com/pikachu-artwork.png'
     }
   ],
-  pokemon_v2_pokemonstats:[
+  pokemonstats:[
       { 
         base_stat: 35, 
-        pokemon_v2_stat: {
+        stat: {
           name: 'hp'
         }
       },
       {
         base_stat: 55,
-        pokemon_v2_stat: {
+        stat: {
           name: 'attack'
         }
       },
       {
         base_stat: 40,
-        pokemon_v2_stat: {
+        stat: {
           name: 'defense'
         }
       }
   ],
-  pokemon_v2_pokemonspecy:{
-    pokemon_v2_pokemonspeciesflavortexts:[
+  pokemonspecy:{
+    pokemonspeciesflavortexts:[
       {
         flavor_text: 'Este Pokémon tiene sacos de electricidad en sus mejillas.'
       }
     ],
-    pokemon_v2_evolutionchain: {
-      pokemon_v2_pokemonspecies: [
+    evolutionchain: {
+      pokemonspecies: [
         {
           id: 172,
           name: 'pichu',
+          evolves_from_species_id: null,
         },
         {
           id: 25,
           name: 'pikachu',
+          evolves_from_species_id: 172,
         },
         {
           id: 26,
           name: 'raichu',
+          evolves_from_species_id: 25,
         }
       ]
     }
@@ -76,39 +72,32 @@ const mockEvolutionChain: IEvolutionchain[] = [
   {
     id: 1,
     name: 'pikachu',
-    pokemon_v2_pokemons: [
+    pokemons: [
       {
         id: 25,
         name: 'pikachu',
-        pokemon_v2_pokemonsprites: [
+        pokemonsprites: [
             {
-              sprites: {
-                other: {
-                  'official-artwork': {
-                    front_default: 'https://example.com/pikachu-artwork.png'
-                  },
-                },
-                front_default: 'https://example.com/pikachu-default.png'
-              }
+              sprites: 'https://example.com/pikachu-artwork.png'
             }
         ],
-        pokemon_v2_pokemonstats:[
+        pokemonstats:[
             { 
               base_stat: 35, 
-              pokemon_v2_stat: {
+              stat: {
                 name: 'hp'
               }
             },
             {
               base_stat: 55,
-              pokemon_v2_stat: {
+              stat: {
                 name: 'attack'
               }
             }
         ],
-        pokemon_v2_pokemonspecy: {
-          pokemon_v2_evolutionchain:{
-            pokemon_v2_pokemonspecies: [
+        pokemonspecy: {
+          evolutionchain:{
+            pokemonspecies: [
               {
                 id: 172,
                 name: 'pichu',
@@ -123,7 +112,7 @@ const mockEvolutionChain: IEvolutionchain[] = [
               }
             ]
           },
-          pokemon_v2_pokemonspeciesflavortexts: [
+          pokemonspeciesflavortexts: [
             {
               flavor_text: 'This is a flavor text'
             }
@@ -148,7 +137,7 @@ const mockhandleReset = vi.fn()
 const mockResponseUsePokemonModal = {
   imageContainerRef:  {} as RefObject<HTMLDivElement | null>,
   currentPokemon: mockPokemon,
-  currentEvolutionIndex : 0,
+  currentEvolutionIndex : 1, // pikachu en la cadena real: pichu > pikachu > raichu
   canEvolve: false,
   hasEvolved: false,
   isEvolving: false,
@@ -321,14 +310,14 @@ describe('PokemonModal', () => {
       expect(arrows).toHaveLength(2);
     });
 
-    it('should parse evolution chain correctly',  () => {
+    it('should show the evolution chain in its real order (pichu > pikachu > raichu)',  () => {
       render(<PokemonModal pokemon={mockPokemon} />);
 
       const evolutionStages = screen.getAllByTestId(/evolution-stage-/);
       expect(evolutionStages).toHaveLength(3);
-      expect(evolutionStages[0]).toHaveTextContent('pikachu');
-      expect(evolutionStages[1]).toHaveTextContent('raichu');
-      expect(evolutionStages[2]).toHaveTextContent('pichu');
+      expect(evolutionStages[0]).toHaveTextContent('pichu');
+      expect(evolutionStages[1]).toHaveTextContent('pikachu');
+      expect(evolutionStages[2]).toHaveTextContent('raichu');
     });
   });
 

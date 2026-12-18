@@ -1,773 +1,194 @@
-import { fetchPokemonList } from '@/services/pokemon/pokeApi.service';
-import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { httpClient } from '@/core/infrastructure/http/httpClientFactory';
+import {
+  fetchPokemonList,
+  PokeApiRateLimitError,
+  POKEAPI_GRAPHQL_URL,
+} from '@/services/pokemon/pokeApi.service';
+import { SEARCH_POKEMONS_PAGINATED } from '@/components/pokemon/constants/graphQLQueryPokemon';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-// Mock httpClient factory
-vi.mock('@/core/infrastructure/http/httpClientFactory', () => ({
-  httpClient: {
-    get: vi.fn(),
-    post: vi.fn(),
-    put: vi.fn(),
-    delete: vi.fn(),
-    patch: vi.fn(),
-  },
-}));
+const QUERY = 'query Q($limit: Int!) { pokemon(limit: $limit) { id name } }';
+const VARIABLES = { name: '%pika%', limit: 12, offset: 0 };
 
-describe('Pokemon List Service', () => {
-  const mockHttpClient = vi.mocked(httpClient);
-  const API_URL = 'https://beta.pokeapi.co/graphql/v1beta';
+const okData = {
+  pokemon: [{ id: 25, name: 'pikachu' }],
+  pokemon_aggregate: { aggregate: { count: 1 } },
+};
+
+const jsonResponse = (body: unknown, status = 200) =>
+  new Response(JSON.stringify(body), {
+    status,
+    headers: { 'Content-Type': 'application/json' },
+  });
+
+describe('pokeApi.service - fetchPokemonList', () => {
+  const fetchMock = vi.fn();
 
   beforeEach(() => {
-    vi.clearAllMocks();
+    fetchMock.mockReset();
+    vi.stubGlobal('fetch', fetchMock);
   });
 
-  describe('fetchPokemonList - Success cases', () => {
-    it('should fetch pokemon list successfully', async () => {
-      const mockQuery = `
-        query GetPokemon($limit: Int!, $offset: Int!) {
-          pokemon_v2_pokemon(limit: $limit, offset: $offset) {
-            id
-            name
-          }
-        }
-      `;
-      const mockVariables = { limit: 20, offset: 0 };
-      
-      const mockResponse = {
-        data: {
-          pokemon_v2_pokemon: [
-            { id: 1, name: 'bulbasaur' },
-            { id: 2, name: 'ivysaur' }
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  describe('Request', () => {
+    it('uses the PokeAPI GraphQL v1beta2 endpoint', () => {
+      expect(POKEAPI_GRAPHQL_URL).toBe('https://graphql.pokeapi.co/v1beta2');
+    });
+
+    it('sends a POST with the query and variables as JSON', async () => {
+      fetchMock.mockResolvedValue(jsonResponse({ data: okData }));
+
+      await fetchPokemonList(QUERY, VARIABLES);
+
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+      const [url, init] = fetchMock.mock.calls[0];
+      expect(url).toBe(POKEAPI_GRAPHQL_URL);
+      expect(init.method).toBe('POST');
+      expect(init.headers).toEqual({ 'Content-Type': 'application/json' });
+      expect(JSON.parse(init.body)).toEqual({ query: QUERY, variables: VARIABLES });
+    });
+
+    it('never sends the session token (Authorization) to the third-party API', async () => {
+      localStorage.setItem('token', 'secret-session-token');
+      document.cookie = 'token=secret-session-token';
+      fetchMock.mockResolvedValue(jsonResponse({ data: okData }));
+
+      await fetchPokemonList(QUERY, VARIABLES);
+
+      const [, init] = fetchMock.mock.calls[0];
+      expect(Object.keys(init.headers).map((h) => h.toLowerCase())).not.toContain('authorization');
+      expect(JSON.stringify(init)).not.toContain('secret-session-token');
+      expect(init.credentials).toBeUndefined();
+
+      localStorage.removeItem('token');
+      document.cookie = 'token=; expires=Thu, 01 Jan 1970 00:00:00 GMT';
+    });
+
+    it('sends user input only as a GraphQL variable, never concatenated into the query', async () => {
+      fetchMock.mockResolvedValue(jsonResponse({ data: okData }));
+      const malicious = "%' OR 1=1 --%";
+
+      await fetchPokemonList(SEARCH_POKEMONS_PAGINATED, { ...VARIABLES, name: malicious });
+
+      const body = JSON.parse(fetchMock.mock.calls[0][1].body);
+      expect(body.query).toBe(SEARCH_POKEMONS_PAGINATED);
+      expect(body.query).not.toContain(malicious);
+      expect(body.variables.name).toBe(malicious);
+    });
+  });
+
+  describe('Successful responses', () => {
+    it('returns the data of the GraphQL response', async () => {
+      fetchMock.mockResolvedValue(jsonResponse({ data: okData }));
+
+      await expect(fetchPokemonList(QUERY, VARIABLES)).resolves.toEqual(okData);
+    });
+
+    it('returns an empty list when there are no results', async () => {
+      const empty = { pokemon: [], pokemon_aggregate: { aggregate: { count: 0 } } };
+      fetchMock.mockResolvedValue(jsonResponse({ data: empty }));
+
+      await expect(fetchPokemonList(QUERY, VARIABLES)).resolves.toEqual(empty);
+    });
+
+    it('accepts an empty errors array as success', async () => {
+      fetchMock.mockResolvedValue(jsonResponse({ data: okData, errors: [] }));
+
+      await expect(fetchPokemonList(QUERY, VARIABLES)).resolves.toEqual(okData);
+    });
+  });
+
+  describe('GraphQL errors (HTTP 200 with `errors`)', () => {
+    it('throws the first GraphQL error message', async () => {
+      fetchMock.mockResolvedValue(
+        jsonResponse({
+          data: null,
+          errors: [
+            { message: "field 'pokemon_v2_pokemon' not found in type: 'query_root'" },
+            { message: 'second error' },
           ],
-          pokemon_v2_pokemon_aggregate: {
-            aggregate: { count: 1000 }
-          }
-        }
-      };
-
-      mockHttpClient.post.mockResolvedValue(mockResponse);
-
-      const result = await fetchPokemonList(mockQuery, mockVariables);
-
-      expect(mockHttpClient.post).toHaveBeenCalledWith(
-        API_URL,
-        { query: mockQuery, variables: mockVariables },
-        {
-          headers: { 'Content-Type': 'application/json' },
-          showLoading: false
-        }
-      );
-      expect(result).toEqual(mockResponse.data);
-    });
-
-    it('should call the correct GraphQL endpoint', async () => {
-      const mockResponse = {
-        data: {
-          pokemon_v2_pokemon: [],
-          pokemon_v2_pokemon_aggregate: { aggregate: { count: 0 } }
-        }
-      };
-
-      mockHttpClient.post.mockResolvedValue(mockResponse);
-
-      await fetchPokemonList('query {}', {});
-
-      expect(mockHttpClient.post).toHaveBeenCalledWith(
-        'https://beta.pokeapi.co/graphql/v1beta',
-        expect.any(Object),
-        expect.any(Object)
-      );
-    });
-
-    it('should use POST method for GraphQL', async () => {
-      const mockResponse = {
-        data: {
-          pokemon_v2_pokemon: [],
-          pokemon_v2_pokemon_aggregate: { aggregate: { count: 0 } }
-        }
-      };
-
-      mockHttpClient.post.mockResolvedValue(mockResponse);
-
-      await fetchPokemonList('query {}', {});
-
-      expect(mockHttpClient.post).toHaveBeenCalled();
-      expect(mockHttpClient.get).not.toHaveBeenCalled();
-    });
-
-    it('should send query and variables in request body', async () => {
-      const query = 'query GetPokemon { pokemon_v2_pokemon { id name } }';
-      const variables = { limit: 10, offset: 5 };
-
-      const mockResponse = {
-        data: {
-          pokemon_v2_pokemon: [],
-          pokemon_v2_pokemon_aggregate: { aggregate: { count: 0 } }
-        }
-      };
-
-      mockHttpClient.post.mockResolvedValue(mockResponse);
-
-      await fetchPokemonList(query, variables);
-
-      expect(mockHttpClient.post).toHaveBeenCalledWith(
-        API_URL,
-        { query, variables },
-        expect.any(Object)
-      );
-    });
-
-    it('should set Content-Type to application/json', async () => {
-      const mockResponse = {
-        data: {
-          pokemon_v2_pokemon: [],
-          pokemon_v2_pokemon_aggregate: { aggregate: { count: 0 } }
-        }
-      };
-
-      mockHttpClient.post.mockResolvedValue(mockResponse);
-
-      await fetchPokemonList('query {}', {});
-
-      expect(mockHttpClient.post).toHaveBeenCalledWith(
-        expect.any(String),
-        expect.any(Object),
-        expect.objectContaining({
-          headers: { 'Content-Type': 'application/json' }
         })
       );
-    });
 
-    it('should disable loading indicator with showLoading: false', async () => {
-      const mockResponse = {
-        data: {
-          pokemon_v2_pokemon: [],
-          pokemon_v2_pokemon_aggregate: { aggregate: { count: 0 } }
-        }
-      };
-
-      mockHttpClient.post.mockResolvedValue(mockResponse);
-
-      await fetchPokemonList('query {}', {});
-
-      expect(mockHttpClient.post).toHaveBeenCalledWith(
-        expect.any(String),
-        expect.any(Object),
-        expect.objectContaining({
-          showLoading: false
-        })
+      await expect(fetchPokemonList(QUERY, VARIABLES)).rejects.toThrow(
+        "field 'pokemon_v2_pokemon' not found in type: 'query_root'"
       );
     });
 
-    it('should return pokemon list with aggregate count', async () => {
-      const mockResponse = {
-        data: {
-          pokemon_v2_pokemon: [
-            { id: 1, name: 'bulbasaur', height: 7, weight: 69 },
-            { id: 4, name: 'charmander', height: 6, weight: 85 },
-            { id: 7, name: 'squirtle', height: 5, weight: 90 }
-          ],
-          pokemon_v2_pokemon_aggregate: {
-            aggregate: { count: 1010 }
-          }
-        }
-      };
+    it('prioritizes errors over partial data', async () => {
+      fetchMock.mockResolvedValue(jsonResponse({ data: okData, errors: [{ message: 'partial failure' }] }));
 
-      mockHttpClient.post.mockResolvedValue(mockResponse);
-
-      const result = await fetchPokemonList('query {}', {});
-
-      expect(result.pokemon_v2_pokemon).toHaveLength(3);
-      expect(result.pokemon_v2_pokemon_aggregate.aggregate.count).toBe(1010);
+      await expect(fetchPokemonList(QUERY, VARIABLES)).rejects.toThrow('partial failure');
     });
 
-    it('should handle empty pokemon list', async () => {
-      const mockResponse = {
-        data: {
-          pokemon_v2_pokemon: [],
-          pokemon_v2_pokemon_aggregate: {
-            aggregate: { count: 0 }
-          }
-        }
-      };
+    it.each([
+      ['missing', {}],
+      ['null', { data: null }],
+    ])('throws when data is %s', async (_, body) => {
+      fetchMock.mockResolvedValue(jsonResponse(body));
 
-      mockHttpClient.post.mockResolvedValue(mockResponse);
-
-      const result = await fetchPokemonList('query {}', {});
-
-      expect(result.pokemon_v2_pokemon).toEqual([]);
-      expect(result.pokemon_v2_pokemon_aggregate.aggregate.count).toBe(0);
-    });
-
-    it('should handle complex variables', async () => {
-      const variables = {
-        limit: 20,
-        offset: 100,
-        where: { name: { _ilike: 'pika%' } },
-        order_by: { id: 'asc' }
-      };
-
-      const mockResponse = {
-        data: {
-          pokemon_v2_pokemon: [{ id: 25, name: 'pikachu' }],
-          pokemon_v2_pokemon_aggregate: { aggregate: { count: 1 } }
-        }
-      };
-
-      mockHttpClient.post.mockResolvedValue(mockResponse);
-
-      await fetchPokemonList('query {}', variables);
-
-      expect(mockHttpClient.post).toHaveBeenCalledWith(
-        API_URL,
-        expect.objectContaining({
-          variables
-        }),
-        expect.any(Object)
-      );
-    });
-
-    it('should handle multi-line GraphQL queries', async () => {
-      const multiLineQuery = `
-        query GetPokemonWithDetails($limit: Int!) {
-          pokemon_v2_pokemon(limit: $limit) {
-            id
-            name
-            height
-            weight
-            pokemon_v2_pokemontypes {
-              pokemon_v2_type {
-                name
-              }
-            }
-          }
-        }
-      `;
-
-      const mockResponse = {
-        data: {
-          pokemon_v2_pokemon: [],
-          pokemon_v2_pokemon_aggregate: { aggregate: { count: 0 } }
-        }
-      };
-
-      mockHttpClient.post.mockResolvedValue(mockResponse);
-
-      await fetchPokemonList(multiLineQuery, { limit: 10 });
-
-      expect(mockHttpClient.post).toHaveBeenCalledWith(
-        API_URL,
-        expect.objectContaining({
-          query: multiLineQuery
-        }),
-        expect.any(Object)
-      );
+      await expect(fetchPokemonList(QUERY, VARIABLES)).rejects.toThrow('No data returned from GraphQL');
     });
   });
 
-  describe('fetchPokemonList - GraphQL Errors', () => {
-    it('should throw error when GraphQL returns errors', async () => {
-      const mockResponse = {
-        errors: [
-          { message: 'Field "invalid_field" does not exist' }
-        ]
-      };
+  describe('HTTP and network errors', () => {
+    it('throws PokeApiRateLimitError on 429 (100 calls/hour limit)', async () => {
+      fetchMock.mockResolvedValue(jsonResponse({ error: 'Too Many Requests' }, 429));
 
-      mockHttpClient.post.mockResolvedValue(mockResponse);
-
-      await expect(fetchPokemonList('query {}', {}))
-        .rejects
-        .toThrow('Field "invalid_field" does not exist');
+      const promise = fetchPokemonList(QUERY, VARIABLES);
+      await expect(promise).rejects.toBeInstanceOf(PokeApiRateLimitError);
+      await expect(promise).rejects.toThrow('límite de consultas a PokeAPI');
     });
 
-    it('should throw the first error message when multiple errors exist', async () => {
-      const mockResponse = {
-        errors: [
-          { message: 'First error message' },
-          { message: 'Second error message' },
-          { message: 'Third error message' }
-        ]
-      };
+    it.each([500, 502, 503, 522, 401, 404])('throws with the status code on HTTP %i', async (status) => {
+      fetchMock.mockResolvedValue(new Response('upstream error', { status }));
 
-      mockHttpClient.post.mockResolvedValue(mockResponse);
-
-      await expect(fetchPokemonList('query {}', {}))
-        .rejects
-        .toThrow('First error message');
+      await expect(fetchPokemonList(QUERY, VARIABLES)).rejects.toThrow(`PokeAPI respondió ${status}`);
     });
 
-    it('should throw error for syntax errors in query', async () => {
-      const mockResponse = {
-        errors: [
-          { message: 'Syntax Error: Expected Name, found }' }
-        ]
-      };
+    it('propagates network failures', async () => {
+      fetchMock.mockRejectedValue(new TypeError('Failed to fetch'));
 
-      mockHttpClient.post.mockResolvedValue(mockResponse);
-
-      await expect(fetchPokemonList('query { }', {}))
-        .rejects
-        .toThrow('Syntax Error: Expected Name, found }');
+      await expect(fetchPokemonList(QUERY, VARIABLES)).rejects.toThrow('Failed to fetch');
     });
 
-    it('should throw error for invalid variables', async () => {
-      const mockResponse = {
-        errors: [
-          { message: 'Variable "$limit" of required type "Int!" was not provided' }
-        ]
-      };
+    it('throws when the body is not valid JSON', async () => {
+      fetchMock.mockResolvedValue(new Response('<html>gateway</html>', { status: 200 }));
 
-      mockHttpClient.post.mockResolvedValue(mockResponse);
-
-      await expect(fetchPokemonList('query {}', {}))
-        .rejects
-        .toThrow('Variable "$limit" of required type "Int!" was not provided');
+      await expect(fetchPokemonList(QUERY, VARIABLES)).rejects.toThrow();
     });
+  });
+});
 
-    it('should throw error when data is missing but no errors array', async () => {
-      const mockResponse = {};
+describe('SEARCH_POKEMONS_PAGINATED query (v1beta2 schema)', () => {
+  it('does not use the retired v1beta `pokemon_v2_` prefix', () => {
+    expect(SEARCH_POKEMONS_PAGINATED).not.toContain('pokemon_v2_');
+  });
 
-      mockHttpClient.post.mockResolvedValue(mockResponse);
+  it('requests list, total count and paginates by variables', () => {
+    expect(SEARCH_POKEMONS_PAGINATED).toMatch(/\bpokemon\(\s*where: \{ name: \{ _ilike: \$name \} \}\s*limit: \$limit\s*offset: \$offset/);
+    expect(SEARCH_POKEMONS_PAGINATED).toMatch(/pokemon_aggregate\(where: \{ name: \{ _ilike: \$name \} \}\)/);
+  });
 
-      await expect(fetchPokemonList('query {}', {}))
-        .rejects
-        .toThrow('No data returned from GraphQL');
-    });
-
-    it('should throw error when data is null', async () => {
-      const mockResponse = {
-        data: null
-      };
-
-      mockHttpClient.post.mockResolvedValue(mockResponse);
-
-      await expect(fetchPokemonList('query {}', {}))
-        .rejects
-        .toThrow('No data returned from GraphQL');
-    });
-
-    it('should throw error when data is undefined', async () => {
-      const mockResponse = {
-        data: undefined
-      };
-
-      mockHttpClient.post.mockResolvedValue(mockResponse);
-
-      await expect(fetchPokemonList('query {}', {}))
-        .rejects
-        .toThrow('No data returned from GraphQL');
-    });
-
-    it('should prioritize errors over data', async () => {
-      const mockResponse = {
-        data: {
-          pokemon_v2_pokemon: [],
-          pokemon_v2_pokemon_aggregate: { aggregate: { count: 0 } }
-        },
-        errors: [
-          { message: 'Partial error occurred' }
-        ]
-      };
-
-      mockHttpClient.post.mockResolvedValue(mockResponse);
-
-      await expect(fetchPokemonList('query {}', {}))
-        .rejects
-        .toThrow('Partial error occurred');
+  it('requests only the official artwork URL from sprites (smaller response)', () => {
+    const spriteSelections = SEARCH_POKEMONS_PAGINATED.match(/\bsprites[^\n]*/g) ?? [];
+    expect(spriteSelections.length).toBeGreaterThan(0);
+    spriteSelections.forEach((selection) => {
+      expect(selection).toBe('sprites(path: "other.official-artwork.front_default")');
     });
   });
 
-  describe('fetchPokemonList - Network Errors', () => {
-    it('should propagate network errors', async () => {
-      mockHttpClient.post.mockRejectedValue(new Error('Network error'));
-
-      await expect(fetchPokemonList('query {}', {}))
-        .rejects
-        .toThrow('Network error');
-    });
-
-    it('should propagate timeout errors', async () => {
-      mockHttpClient.post.mockRejectedValue(new Error('Request timeout'));
-
-      await expect(fetchPokemonList('query {}', {}))
-        .rejects
-        .toThrow('Request timeout');
-    });
-
-    it('should propagate 500 server errors', async () => {
-      mockHttpClient.post.mockRejectedValue(new Error('Internal server error'));
-
-      await expect(fetchPokemonList('query {}', {}))
-        .rejects
-        .toThrow('Internal server error');
-    });
-
-    it('should propagate 429 rate limit errors', async () => {
-      mockHttpClient.post.mockRejectedValue(new Error('Rate limit exceeded'));
-
-      await expect(fetchPokemonList('query {}', {}))
-        .rejects
-        .toThrow('Rate limit exceeded');
-    });
+  it('requests the base form of each evolution deterministically', () => {
+    expect(SEARCH_POKEMONS_PAGINATED).toContain('pokemons(order_by: { id: asc }, limit: 1)');
   });
 
-  describe('fetchPokemonList - Variables handling', () => {
-    it('should handle empty variables object', async () => {
-      const mockResponse = {
-        data: {
-          pokemon_v2_pokemon: [],
-          pokemon_v2_pokemon_aggregate: { aggregate: { count: 0 } }
-        }
-      };
-
-      mockHttpClient.post.mockResolvedValue(mockResponse);
-
-      await fetchPokemonList('query {}', {});
-
-      expect(mockHttpClient.post).toHaveBeenCalledWith(
-        API_URL,
-        expect.objectContaining({
-          variables: {}
-        }),
-        expect.any(Object)
-      );
-    });
-
-    it('should handle numeric variables', async () => {
-      const variables = { limit: 50, offset: 100 };
-
-      const mockResponse = {
-        data: {
-          pokemon_v2_pokemon: [],
-          pokemon_v2_pokemon_aggregate: { aggregate: { count: 0 } }
-        }
-      };
-
-      mockHttpClient.post.mockResolvedValue(mockResponse);
-
-      await fetchPokemonList('query {}', variables);
-
-      expect(mockHttpClient.post).toHaveBeenCalledWith(
-        API_URL,
-        expect.objectContaining({
-          variables: { limit: 50, offset: 100 }
-        }),
-        expect.any(Object)
-      );
-    });
-
-    it('should handle string variables', async () => {
-      const variables = { name: 'pikachu', type: 'electric' };
-
-      const mockResponse = {
-        data: {
-          pokemon_v2_pokemon: [],
-          pokemon_v2_pokemon_aggregate: { aggregate: { count: 0 } }
-        }
-      };
-
-      mockHttpClient.post.mockResolvedValue(mockResponse);
-
-      await fetchPokemonList('query {}', variables);
-
-      expect(mockHttpClient.post).toHaveBeenCalledWith(
-        API_URL,
-        expect.objectContaining({
-          variables
-        }),
-        expect.any(Object)
-      );
-    });
-
-    it('should handle boolean variables', async () => {
-      const variables = { includeHidden: true, onlyLegendary: false };
-
-      const mockResponse = {
-        data: {
-          pokemon_v2_pokemon: [],
-          pokemon_v2_pokemon_aggregate: { aggregate: { count: 0 } }
-        }
-      };
-
-      mockHttpClient.post.mockResolvedValue(mockResponse);
-
-      await fetchPokemonList('query {}', variables);
-
-      expect(mockHttpClient.post).toHaveBeenCalledWith(
-        API_URL,
-        expect.objectContaining({
-          variables
-        }),
-        expect.any(Object)
-      );
-    });
-
-    it('should handle array variables', async () => {
-      const variables = { ids: [1, 4, 7, 25, 150] };
-
-      const mockResponse = {
-        data: {
-          pokemon_v2_pokemon: [],
-          pokemon_v2_pokemon_aggregate: { aggregate: { count: 0 } }
-        }
-      };
-
-      mockHttpClient.post.mockResolvedValue(mockResponse);
-
-      await fetchPokemonList('query {}', variables);
-
-      expect(mockHttpClient.post).toHaveBeenCalledWith(
-        API_URL,
-        expect.objectContaining({
-          variables: { ids: [1, 4, 7, 25, 150] }
-        }),
-        expect.any(Object)
-      );
-    });
-
-    it('should handle nested object variables', async () => {
-      const variables = {
-        where: {
-          name: { _ilike: '%char%' },
-          pokemon_v2_pokemontypes: {
-            pokemon_v2_type: { name: { _eq: 'fire' } }
-          }
-        }
-      };
-
-      const mockResponse = {
-        data: {
-          pokemon_v2_pokemon: [],
-          pokemon_v2_pokemon_aggregate: { aggregate: { count: 0 } }
-        }
-      };
-
-      mockHttpClient.post.mockResolvedValue(mockResponse);
-
-      await fetchPokemonList('query {}', variables);
-
-      expect(mockHttpClient.post).toHaveBeenCalledWith(
-        API_URL,
-        expect.objectContaining({
-          variables
-        }),
-        expect.any(Object)
-      );
-    });
+  it('requests evolves_from_species_id to order the evolution chain', () => {
+    expect(SEARCH_POKEMONS_PAGINATED).toMatch(/pokemonspecies \{\s*name\s*id\s*evolves_from_species_id/);
   });
 
-  describe('fetchPokemonList - Real-world scenarios', () => {
-    it('should fetch first page of pokemon', async () => {
-      const query = `
-        query GetPokemonPage($limit: Int!, $offset: Int!) {
-          pokemon_v2_pokemon(limit: $limit, offset: $offset, order_by: {id: asc}) {
-            id
-            name
-          }
-          pokemon_v2_pokemon_aggregate {
-            aggregate {
-              count
-            }
-          }
-        }
-      `;
-
-      const mockResponse = {
-        data: {
-          pokemon_v2_pokemon: [
-            { id: 1, name: 'bulbasaur' },
-            { id: 2, name: 'ivysaur' },
-            { id: 3, name: 'venusaur' }
-          ],
-          pokemon_v2_pokemon_aggregate: {
-            aggregate: { count: 1010 }
-          }
-        }
-      };
-
-      mockHttpClient.post.mockResolvedValue(mockResponse);
-
-      const result = await fetchPokemonList(query, { limit: 20, offset: 0 });
-
-      expect(result.pokemon_v2_pokemon).toHaveLength(3);
-      expect(result.pokemon_v2_pokemon[0].name).toBe('bulbasaur');
-    });
-
-    it('should search pokemon by name', async () => {
-      const query = `
-        query SearchPokemon($name: String!) {
-          pokemon_v2_pokemon(where: {name: {_ilike: $name}}) {
-            id
-            name
-          }
-          pokemon_v2_pokemon_aggregate(where: {name: {_ilike: $name}}) {
-            aggregate {
-              count
-            }
-          }
-        }
-      `;
-
-      const mockResponse = {
-        data: {
-          pokemon_v2_pokemon: [
-            { id: 25, name: 'pikachu' }
-          ],
-          pokemon_v2_pokemon_aggregate: {
-            aggregate: { count: 1 }
-          }
-        }
-      };
-
-      mockHttpClient.post.mockResolvedValue(mockResponse);
-
-      const result = await fetchPokemonList(query, { name: '%pika%' });
-
-      expect(result.pokemon_v2_pokemon).toHaveLength(1);
-      expect(result.pokemon_v2_pokemon[0].name).toBe('pikachu');
-    });
-
-    it('should filter pokemon by type', async () => {
-      const query = `
-        query GetPokemonByType($type: String!) {
-          pokemon_v2_pokemon(where: {
-            pokemon_v2_pokemontypes: {
-              pokemon_v2_type: {name: {_eq: $type}}
-            }
-          }) {
-            id
-            name
-          }
-          pokemon_v2_pokemon_aggregate {
-            aggregate {
-              count
-            }
-          }
-        }
-      `;
-
-      const mockResponse = {
-        data: {
-          pokemon_v2_pokemon: [
-            { id: 4, name: 'charmander' },
-            { id: 37, name: 'vulpix' }
-          ],
-          pokemon_v2_pokemon_aggregate: {
-            aggregate: { count: 2 }
-          }
-        }
-      };
-
-      mockHttpClient.post.mockResolvedValue(mockResponse);
-
-      const result = await fetchPokemonList(query, { type: 'fire' });
-
-      expect(result.pokemon_v2_pokemon).toHaveLength(2);
-    });
-
-    it('should handle pagination', async () => {
-      const query = 'query GetPokemon($limit: Int!, $offset: Int!) { ... }';
-
-      const mockResponse = {
-        data: {
-          pokemon_v2_pokemon: [],
-          pokemon_v2_pokemon_aggregate: {
-            aggregate: { count: 1010 }
-          }
-        }
-      };
-
-      mockHttpClient.post.mockResolvedValue(mockResponse);
-
-      // Page 1
-      await fetchPokemonList(query, { limit: 20, offset: 0 });
-      expect(mockHttpClient.post).toHaveBeenCalledWith(
-        API_URL,
-        expect.objectContaining({
-          variables: { limit: 20, offset: 0 }
-        }),
-        expect.any(Object)
-      );
-
-      // Page 2
-      await fetchPokemonList(query, { limit: 20, offset: 20 });
-      expect(mockHttpClient.post).toHaveBeenCalledWith(
-        API_URL,
-        expect.objectContaining({
-          variables: { limit: 20, offset: 20 }
-        }),
-        expect.any(Object)
-      );
-    });
-  });
-
-  describe('fetchPokemonList - Edge cases', () => {
-    it('should handle very long queries', async () => {
-      const longQuery = 'query { '.repeat(100) + ' pokemon_v2_pokemon { id } ' + ' }'.repeat(100);
-
-      const mockResponse = {
-        data: {
-          pokemon_v2_pokemon: [],
-          pokemon_v2_pokemon_aggregate: { aggregate: { count: 0 } }
-        }
-      };
-
-      mockHttpClient.post.mockResolvedValue(mockResponse);
-
-      await fetchPokemonList(longQuery, {});
-
-      expect(mockHttpClient.post).toHaveBeenCalledWith(
-        API_URL,
-        expect.objectContaining({
-          query: longQuery
-        }),
-        expect.any(Object)
-      );
-    });
-
-    it('should handle special characters in variables', async () => {
-      const variables = { name: "farfetch'd", type: 'flying/normal' };
-
-      const mockResponse = {
-        data: {
-          pokemon_v2_pokemon: [],
-          pokemon_v2_pokemon_aggregate: { aggregate: { count: 0 } }
-        }
-      };
-
-      mockHttpClient.post.mockResolvedValue(mockResponse);
-
-      await fetchPokemonList('query {}', variables);
-
-      expect(mockHttpClient.post).toHaveBeenCalledWith(
-        API_URL,
-        expect.objectContaining({
-          variables
-        }),
-        expect.any(Object)
-      );
-    });
-
-    it('should handle large result sets', async () => {
-      const largePokemonList = Array.from({ length: 1000 }, (_, i) => ({
-        id: i + 1,
-        name: `pokemon-${i + 1}`
-      }));
-
-      const mockResponse = {
-        data: {
-          pokemon_v2_pokemon: largePokemonList,
-          pokemon_v2_pokemon_aggregate: {
-            aggregate: { count: 1000 }
-          }
-        }
-      };
-
-      mockHttpClient.post.mockResolvedValue(mockResponse);
-
-      const result = await fetchPokemonList('query {}', {});
-
-      expect(result.pokemon_v2_pokemon).toHaveLength(1000);
-    });
+  it('requests Spanish flavor texts (language_id 7)', () => {
+    expect(SEARCH_POKEMONS_PAGINATED).toContain('language_id: { _eq: 7 }');
   });
 });

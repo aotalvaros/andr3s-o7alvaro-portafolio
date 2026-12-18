@@ -1,8 +1,14 @@
-import { httpClient } from '@/core/infrastructure/http/httpClientFactory';
 import { IPokemon } from "./models/pokemon.interface";
 
-const API_URL = "https://beta.pokeapi.co/graphql/v1beta";
+// PokeAPI GraphQL v1beta2: pública (sin API key), límite de 100 llamadas por hora por IP.
+export const POKEAPI_GRAPHQL_URL = "https://graphql.pokeapi.co/v1beta2";
 
+export class PokeApiRateLimitError extends Error {
+  constructor() {
+    super("Se alcanzó el límite de consultas a PokeAPI. Intenta de nuevo más tarde.");
+    this.name = "PokeApiRateLimitError";
+  }
+}
 
 interface GraphQLResponse<T> {
   data?: T;
@@ -10,8 +16,8 @@ interface GraphQLResponse<T> {
 }
 
 export interface FetchPokemonListResponse {
-  pokemon_v2_pokemon: IPokemon[];
-  pokemon_v2_pokemon_aggregate: {
+  pokemon: IPokemon[];
+  pokemon_aggregate: {
     aggregate: { count: number };
   };
 }
@@ -20,19 +26,30 @@ export async function fetchPokemonList(
   query: string,
   variables: Record<string, unknown>
 ): Promise<FetchPokemonListResponse> {
-  const response = await httpClient.post<GraphQLResponse<FetchPokemonListResponse>>(
-    API_URL,
-    { query, variables },
-    { headers: { "Content-Type": "application/json" }, showLoading: false }
-  );
+  const response = await fetch(POKEAPI_GRAPHQL_URL, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ query, variables }),
+  });
 
-  if (response.errors) {
-    throw new Error(response.errors[0].message);
+  if (response.status === 429) {
+    throw new PokeApiRateLimitError();
   }
 
-  if (!response.data) {
-    throw new Error('No data returned from GraphQL');
+  if (!response.ok) {
+    throw new Error(`PokeAPI respondió ${response.status}`);
   }
 
-  return response.data;
+  // GraphQL devuelve los errores con HTTP 200 dentro de `errors`
+  const body = (await response.json()) as GraphQLResponse<FetchPokemonListResponse>;
+
+  if (body.errors?.length) {
+    throw new Error(body.errors[0].message);
+  }
+
+  if (!body.data) {
+    throw new Error("No data returned from GraphQL");
+  }
+
+  return body.data;
 }

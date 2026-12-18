@@ -13,7 +13,7 @@ interface PokemonCardProps {
 }
 
 export function PokemonCard({ pokemon, onClick }: Readonly<PokemonCardProps>) {
-  const primaryType = pokemon.pokemon_v2_pokemontypes[0].pokemon_v2_type.name;
+  const primaryType = pokemon.pokemontypes[0].type.name;
 
   return (
     <Card
@@ -40,12 +40,12 @@ export function PokemonCard({ pokemon, onClick }: Readonly<PokemonCardProps>) {
             #{String(pokemon.id).padStart(3, "0")}
           </span>
           <div className="flex gap-1">
-            {pokemon.pokemon_v2_pokemontypes.map((type) => (
+            {pokemon.pokemontypes.map((type) => (
               <div
-                key={type.pokemon_v2_type.name}
+                key={type.type.name}
                 className="w-2 h-2 rounded-full"
-                style={{ backgroundColor: getTypeColor(type.pokemon_v2_type.name) }}
-                data-testid={`pokemon-type-${type.pokemon_v2_type.name}`}
+                style={{ backgroundColor: getTypeColor(type.type.name) }}
+                data-testid={`pokemon-type-${type.type.name}`}
               />
             ))}
           </div>
@@ -56,7 +56,7 @@ export function PokemonCard({ pokemon, onClick }: Readonly<PokemonCardProps>) {
           <motion.div whileHover={{ scale: 1.1, rotate: 5 }} transition={{ type: "spring", stiffness: 300 }}>
             <Image
               src={
-                pokemon?.pokemon_v2_pokemonsprites[0]?.sprites.other?.['official-artwork']?.front_default ?? "/assets/imageNoFound.png"
+                pokemon?.pokemonsprites[0]?.sprites ?? "/assets/imageNoFound.png"
               }
               alt={pokemon.name}
               width={200}
@@ -73,25 +73,25 @@ export function PokemonCard({ pokemon, onClick }: Readonly<PokemonCardProps>) {
         </h3>
 
         <div className="flex gap-2 justify-center flex-wrap">
-          {pokemon.pokemon_v2_pokemontypes.map((type) => (
+          {pokemon.pokemontypes.map((type) => (
             <Badge
-              key={type.pokemon_v2_type.name}
+              key={type.type.name}
               className="capitalize font-semibold text-xs px-3 py-1 border-0"
               style={{
-                backgroundColor: getTypeColor(type.pokemon_v2_type.name),
+                backgroundColor: getTypeColor(type.type.name),
                 color: "white",
               }}
             >
-              {type.pokemon_v2_type.name}
+              {type.type.name}
             </Badge>
           ))}
         </div>
         <div className="grid grid-cols-3 gap-2 pt-2 border-t border-border/50">
           {
-            pokemon?.pokemon_v2_pokemonstats?.slice(0, 3).map((stat) => (
-              <div key={stat.pokemon_v2_stat.name}>
+            pokemon?.pokemonstats?.slice(0, 3).map((stat) => (
+              <div key={stat.stat.name}>
                 <div className="text-center">
-                  <p className="text-xs text-muted-foreground">{stat.pokemon_v2_stat.name.toUpperCase()}</p>
+                  <p className="text-xs text-muted-foreground">{stat.stat.name.toUpperCase()}</p>
                   <p className="text-sm font-bold">{stat.base_stat}</p>
                 </div>
               </div>

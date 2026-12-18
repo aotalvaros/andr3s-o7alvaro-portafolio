@@ -62,31 +62,24 @@ describe('PokemonCard', () => {
     name: 'pikachu',
     height: 4,
     weight: 60,
-    pokemon_v2_pokemontypes: [
-      { pokemon_v2_type: { name: 'electric' } }
+    pokemontypes: [
+      { type: { name: 'electric' } }
     ],
-    pokemon_v2_pokemonsprites: [
+    pokemonsprites: [
       {
-        sprites: {
-          other: {
-            'official-artwork': {
-              front_default: 'https://example.com/pikachu-artwork.png'
-            }
-          },
-          front_default: 'https://example.com/pikachu-default.png'
-        }
+        sprites: 'https://example.com/pikachu-artwork.png'
       }
     ],
-    pokemon_v2_pokemonstats:[
+    pokemonstats:[
       { 
         base_stat: 35, 
-        pokemon_v2_stat: {
+        stat: {
           name: 'hp'
         }
       },
       {
         base_stat: 55,
-        pokemon_v2_stat: {
+        stat: {
           name: 'attack'
         }
       }
@@ -134,15 +127,12 @@ describe('PokemonCard', () => {
     expect(image).toHaveAttribute('alt', 'pikachu');
   });
 
-  it('Should use the default sprite when there are no official illustrations.', () => {
+  it('Should use the fallback image when there is no official artwork', () => {
     const pokemonWithoutArtwork = {
       ...mockPokemon,
-      pokemon_v2_pokemonsprites: [
+      pokemonsprites: [
         {
-          sprites: {
-            front_default: 'https://example.com/pikachu-default.png',
-            other: {},
-          }
+          sprites: null
         }
       ]
     } as IPokemon;
@@ -156,9 +146,9 @@ describe('PokemonCard', () => {
   it('Should render all Pokémon types', () => {
     const dualTypePokemon = {
       ...mockPokemon,
-      pokemon_v2_pokemontypes: [
-        { pokemon_v2_type: { name: 'fire' } },
-        { pokemon_v2_type: { name: 'water' } },
+      pokemontypes: [
+        { type: { name: 'fire' } },
+        { type: { name: 'water' } },
       ],
     } as IPokemon;
 
@@ -179,9 +169,9 @@ describe('PokemonCard', () => {
   it('Should render multiple badges for Pokémon with multiple types', () => {
     const dualTypePokemon = {
       ...mockPokemon,
-      pokemon_v2_pokemontypes: [
-        { pokemon_v2_type: { name: 'fire' } },
-        { pokemon_v2_type: { name: 'water' } },
+      pokemontypes: [
+        { type: { name: 'fire' } },
+        { type: { name: 'water' } },
       ],
     } as IPokemon;
 
@@ -264,22 +254,22 @@ describe('PokemonCard', () => {
   it('Should render correctly with different stat values', () => {
     const strongPokemon = {
       ...mockPokemon,
-      pokemon_v2_pokemonstats:[
+      pokemonstats:[
         {
           base_stat: 100,
-          pokemon_v2_stat: {
+          stat: {
             name: 'hp'
           }
         },
         {
           base_stat: 120,
-          pokemon_v2_stat: {
+          stat: {
             name: 'attack'
           }
         },
         {
           base_stat: 80,
-          pokemon_v2_stat: {
+          stat: {
             name: 'defense'
           } 
         }

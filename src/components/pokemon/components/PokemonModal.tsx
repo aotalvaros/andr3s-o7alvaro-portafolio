@@ -8,6 +8,7 @@ import { PokemonImage } from "../utils/PokemonImage";
 import { Progress } from "@/components/ui/progress";
 import { PokemonModalProps } from "../interfaces/PokemonModalProps.interface";
 import { usePokemonModal } from "../hooks/usePokemonModal";
+import { sortEvolutionChain } from "../utils/evolutionChain";
 import { Fragment } from "react";
 
 export function PokemonModal({ pokemon }: Readonly<PokemonModalProps>) {
@@ -41,24 +42,24 @@ export function PokemonModal({ pokemon }: Readonly<PokemonModalProps>) {
 
       {/* Types */}
       <div className="flex gap-2 justify-center flex-wrap" data-testid="pokemon-types">
-        {currentPokemon?.pokemon_v2_pokemontypes?.map((type) => (
+        {currentPokemon?.pokemontypes?.map((type) => (
           <Badge
-            key={type.pokemon_v2_type.name}
+            key={type.type.name}
             className="capitalize font-semibold px-4 py-2 border-0"
             style={{
-              backgroundColor: getTypeColor(type.pokemon_v2_type.name),
+              backgroundColor: getTypeColor(type.type.name),
               color: "white",
             }}
-            data-testid={`pokemon-type-${type.pokemon_v2_type.name}`}
+            data-testid={`pokemon-type-${type.type.name}`}
           >
-            {type.pokemon_v2_type.name}
+            {type.type.name}
           </Badge>
         ))}
       </div>
 
       {/* Description */}
        <p className="text-sm text-muted-foreground text-center text-pretty leading-relaxed" data-testid="pokemon-description">
-          {currentPokemon?.pokemon_v2_pokemonspecy?.pokemon_v2_pokemonspeciesflavortexts?.map(entry => entry?.flavor_text.replaceAll("\f", " ")) }
+          {currentPokemon?.pokemonspecy?.pokemonspeciesflavortexts?.map(entry => entry?.flavor_text.replaceAll("\f", " ")) }
         </p>
 
       {/* Physical Stats */}
@@ -80,13 +81,13 @@ export function PokemonModal({ pokemon }: Readonly<PokemonModalProps>) {
       {/* Stats */}
        <div className="space-y-3">
             <h3 className="font-semibold text-lg" data-testid="pokemon-stats">Stats</h3>
-            {currentPokemon?.pokemon_v2_pokemonstats?.map((stat) => (
-              <div key={stat.pokemon_v2_stat.name} className="space-y-1">
+            {currentPokemon?.pokemonstats?.map((stat) => (
+              <div key={stat.stat.name} className="space-y-1">
                 <div className="flex justify-between text-sm">
-                  <span className="capitalize text-muted-foreground" data-testid={`pokemon-stat-name-${stat.pokemon_v2_stat.name}`}>{stat.pokemon_v2_stat.name.replace("-", " ")}</span>
-                  <span className="font-bold" data-testid={`pokemon-stat-value-${stat.pokemon_v2_stat.name}`}>{stat.base_stat}</span>
+                  <span className="capitalize text-muted-foreground" data-testid={`pokemon-stat-name-${stat.stat.name}`}>{stat.stat.name.replace("-", " ")}</span>
+                  <span className="font-bold" data-testid={`pokemon-stat-value-${stat.stat.name}`}>{stat.base_stat}</span>
                 </div>
-                <Progress value={(stat.base_stat / 255) * 100} className="h-2" data-testid={`pokemon-stat-${stat.pokemon_v2_stat.name}`} />
+                <Progress value={(stat.base_stat / 255) * 100} className="h-2" data-testid={`pokemon-stat-${stat.stat.name}`} />
               </div>
             ))}
           </div>
@@ -98,7 +99,7 @@ export function PokemonModal({ pokemon }: Readonly<PokemonModalProps>) {
               <h3 className="font-semibold text-lg">Cadena de Evolución</h3>
               <div className="flex items-center justify-center gap-2 flex-wrap">
             {
-                pokemon?.pokemon_v2_pokemonspecy?.pokemon_v2_evolutionchain?.pokemon_v2_pokemonspecies.sort((a, b) => a.id - b.id).map((item, index) => (
+                sortEvolutionChain(pokemon?.pokemonspecy?.evolutionchain?.pokemonspecies ?? []).map((item, index) => (
                   <div key={index} className="flex items-center gap-2">
                     <Badge variant={index === currentEvolutionIndex ? "default" : "outline"} 
                       className={`capitalize ${index === currentEvolutionIndex && "bg-primary text-amber-50 dark:bg-gray-800 dark:border border-input"}`}

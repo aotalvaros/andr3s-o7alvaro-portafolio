@@ -29,7 +29,7 @@ export function PokemonList() {
 
   if (error) return <div>Error loading data</div>;
 
-  const pokemonData = data?.pokemon_v2_pokemon || [];
+  const pokemonData = data?.pokemon || [];
 
   return (
     <>

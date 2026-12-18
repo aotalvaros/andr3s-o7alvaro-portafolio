@@ -11,7 +11,7 @@ interface PokemonImageProps {
 }
 
 export const PokemonImage = ({ pokemon, isEvolving, className = '' }: PokemonImageProps) => {
-  const primaryType = pokemon.pokemon_v2_pokemontypes[0]?.pokemon_v2_type?.name || 'normal';
+  const primaryType = pokemon.pokemontypes[0]?.type?.name || 'normal';
 
   return (
     <div 
@@ -34,7 +34,7 @@ export const PokemonImage = ({ pokemon, isEvolving, className = '' }: PokemonIma
         }`}
       >
         <Image
-          src={ pokemon?.pokemon_v2_pokemonsprites[0]?.sprites.other?.['official-artwork']?.front_default ?? "/assets/imageNoFound.png"}
+          src={ pokemon?.pokemonsprites[0]?.sprites ?? "/assets/imageNoFound.png"}
           alt={`${pokemon.name} - Pokémon #${pokemon.id}`}
           width={400}
           height={400}
