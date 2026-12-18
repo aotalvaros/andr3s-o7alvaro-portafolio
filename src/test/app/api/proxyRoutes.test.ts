@@ -234,42 +234,170 @@ describe("API proxy routes", () => {
     );
   });
 
-  describe("/api/nasa/mars-photos", () => {
-    it("proxies a valid sol request with page 1 by default", async () => {
-      await marsPhotosGET(req("/api/nasa/mars-photos?rover=curiosity&sol=1000"));
+  describe("/api/nasa/mars-photos (NASA Image Library)", () => {
+    const nasaItem = (id: string, links: { href: string; rel: string }[], extra: object = {}) => ({
+      data: [{ nasa_id: id, title: `Title ${id}`, date_created: "2021-02-22T00:00:00Z", description: `Desc ${id}`, ...extra }],
+      links,
+    });
+    const asset = (id: string, size: string) => `https://images-assets.nasa.gov/image/${id}/${id}~${size}.jpg`;
+    const nasaBody = (items: unknown[], total = items.length) => ({ collection: { metadata: { total_hits: total }, items } });
 
+    it("searches the JPL Mars archive for the rover, without any API key", async () => {
+      fetchSpy.mockResolvedValue(okJson(nasaBody([])));
+
+      const res = await marsPhotosGET(req("/api/nasa/mars-photos?rover=curiosity"));
+
+      expect(res.status).toBe(200);
       const url = upstreamUrl();
-      expect(url.origin + url.pathname).toBe("https://api.nasa.gov/mars-photos/api/v1/rovers/curiosity/photos");
-      expect(Object.fromEntries(url.searchParams)).toEqual({ page: "1", sol: "1000", api_key: NASA_KEY });
+      expect(url.origin + url.pathname).toBe("https://images-api.nasa.gov/search");
+      expect(Object.fromEntries(url.searchParams)).toEqual({
+        q: "curiosity rover",
+        media_type: "image",
+        center: "JPL",
+        keywords: "Mars",
+        page: "1",
+        page_size: "12",
+      });
+      expect(String(fetchSpy.mock.calls[0][0])).not.toContain(NASA_KEY);
+      expect(upstreamInit().next).toEqual({ revalidate: 3600 });
     });
 
-    it("accepts earth_date and normalizes the camera name", async () => {
-      await marsPhotosGET(req("/api/nasa/mars-photos?rover=spirit&earth_date=2005-03-01&camera=navcam&page=2"));
+    it("adds the trimmed search text and the page", async () => {
+      fetchSpy.mockResolvedValue(okJson(nasaBody([])));
 
-      expect(Object.fromEntries(upstreamUrl().searchParams)).toEqual({
-        page: "2",
-        earth_date: "2005-03-01",
-        camera: "NAVCAM",
-        api_key: NASA_KEY,
+      await marsPhotosGET(req("/api/nasa/mars-photos?rover=perseverance&page=3&q=%20%20cráter%20jezero%20"));
+
+      expect(upstreamUrl().searchParams.get("q")).toBe("perseverance rover cráter jezero");
+      expect(upstreamUrl().searchParams.get("page")).toBe("3");
+    });
+
+    it("returns only the fields the UI needs", async () => {
+      fetchSpy.mockResolvedValue(
+        okJson(
+          nasaBody(
+            [
+              nasaItem(
+                "PIA1",
+                [
+                  { href: asset("PIA1", "thumb"), rel: "preview" },
+                  { href: asset("PIA1", "small"), rel: "alternate" },
+                  { href: asset("PIA1", "orig"), rel: "canonical" },
+                ],
+                { keywords: ["Mars"], secondary_creator: "NASA/JPL-Caltech", center: "JPL" }
+              ),
+            ],
+            571
+          )
+        )
+      );
+
+      const res = await marsPhotosGET(req("/api/nasa/mars-photos?rover=perseverance"));
+
+      expect(await res.json()).toEqual({
+        total: 571,
+        items: [
+          {
+            id: "PIA1",
+            title: "Title PIA1",
+            date: "2021-02-22",
+            description: "Desc PIA1",
+            thumbnail: asset("PIA1", "thumb"),
+            image: asset("PIA1", "small"),
+          },
+        ],
       });
     });
 
+    it("drops items without a NASA thumbnail and falls back to the thumbnail for the large image", async () => {
+      fetchSpy.mockResolvedValue(
+        okJson(
+          nasaBody([
+            nasaItem("NO_PREVIEW", [{ href: asset("NO_PREVIEW", "small"), rel: "alternate" }]),
+            nasaItem("EVIL_HOST", [{ href: "https://evil.example.com/x~thumb.jpg", rel: "preview" }]),
+            nasaItem("HTTP", [{ href: "http://images-assets.nasa.gov/image/HTTP/HTTP~thumb.jpg", rel: "preview" }]),
+            nasaItem("JS", [{ href: "javascript:alert(1)", rel: "preview" }]),
+            nasaItem("BROKEN", [{ href: "not a url", rel: "preview" }]),
+            { links: [{ href: asset("NO_DATA", "thumb"), rel: "preview" }] },
+            nasaItem("OK", [
+              { href: asset("OK", "thumb"), rel: "preview" },
+              { href: "https://evil.example.com/big.jpg", rel: "alternate" },
+            ]),
+          ])
+        )
+      );
+
+      const body = await (await marsPhotosGET(req("/api/nasa/mars-photos?rover=spirit"))).json();
+
+      expect(body.items).toHaveLength(1);
+      expect(body.items[0]).toMatchObject({ id: "OK", image: asset("OK", "thumb") });
+    });
+
+    it("uses defaults when optional fields are missing", async () => {
+      fetchSpy.mockResolvedValue(
+        okJson({ collection: { items: [{ data: [{ nasa_id: "PIA2" }], links: [{ href: asset("PIA2", "thumb"), rel: "preview" }] }] } })
+      );
+
+      const body = await (await marsPhotosGET(req("/api/nasa/mars-photos?rover=opportunity"))).json();
+
+      expect(body).toEqual({
+        total: 0,
+        items: [{ id: "PIA2", title: "PIA2", date: "", description: "", thumbnail: asset("PIA2", "thumb"), image: asset("PIA2", "thumb") }],
+      });
+    });
+
+    it("returns an empty list when the upstream body has no collection", async () => {
+      fetchSpy.mockResolvedValue(okJson({}));
+
+      const body = await (await marsPhotosGET(req("/api/nasa/mars-photos?rover=curiosity&page=100"))).json();
+
+      expect(body).toEqual({ total: 0, items: [] });
+    });
+
     it.each([
-      ["unknown rover", "?rover=perseverance&sol=1"],
-      ["path in rover", "?rover=../../neo&sol=1"],
-      ["missing rover", "?sol=1"],
-      ["no sol or earth_date", "?rover=curiosity"],
-      ["negative sol", "?rover=curiosity&sol=-1"],
-      ["decimal sol", "?rover=curiosity&sol=1.5"],
-      ["bad earth_date", "?rover=curiosity&earth_date=2015-5-30"],
-      ["injected earth_date", "?rover=curiosity&earth_date=2015-05-30%26api_key=x"],
-      ["camera of another rover", "?rover=spirit&sol=1&camera=MAST"],
-      ["invalid page", "?rover=curiosity&sol=1&page=0"],
-    ])("returns 400 for %s", async (_case, query) => {
+      ["unknown rover", "?rover=zhurong"],
+      ["path in rover", "?rover=../../search"],
+      ["uppercase rover", "?rover=Curiosity"],
+      ["missing rover", ""],
+      ["page 0", "?rover=curiosity&page=0"],
+      ["page over the limit", "?rover=curiosity&page=101"],
+      ["decimal page", "?rover=curiosity&page=1.5"],
+      ["text page", "?rover=curiosity&page=abc"],
+      ["search too long", `?rover=curiosity&q=${"a".repeat(51)}`],
+      ["script in search", "?rover=curiosity&q=%3Cscript%3Ealert(1)%3C%2Fscript%3E"],
+      ["param injection in search", "?rover=curiosity&q=x%26center%3DGSFC"],
+      ["quotes in search", "?rover=curiosity&q=%22crater%22"],
+      ["path in search", "?rover=curiosity&q=..%2F..%2Fetc"],
+    ])("returns 400 for %s without calling NASA", async (_case, query) => {
       const res = await marsPhotosGET(req(`/api/nasa/mars-photos${query}`));
 
       expect(res.status).toBe(400);
       expect(fetchSpy).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      [429, 429],
+      [400, 502],
+      [500, 502],
+      [503, 502],
+    ])("maps upstream %i to %i without leaking the upstream body", async (upstream, expected) => {
+      fetchSpy.mockResolvedValue(new Response("internal details https://images-api.nasa.gov/search?q=x", { status: upstream }));
+
+      const res = await marsPhotosGET(req("/api/nasa/mars-photos?rover=curiosity"));
+
+      expect(res.status).toBe(expected);
+      expect(JSON.stringify(await res.json())).not.toContain("internal details");
+    });
+
+    it.each([
+      ["network error", () => fetchSpy.mockRejectedValue(new TypeError("fetch failed"))],
+      ["invalid JSON", () => fetchSpy.mockResolvedValue(new Response("<html>", { status: 200 }))],
+    ])("returns 502 on %s", async (_case, setup) => {
+      setup();
+
+      const res = await marsPhotosGET(req("/api/nasa/mars-photos?rover=curiosity"));
+
+      expect(res.status).toBe(502);
+      expect(await res.json()).toEqual({ error: "Upstream unavailable" });
     });
   });
 });

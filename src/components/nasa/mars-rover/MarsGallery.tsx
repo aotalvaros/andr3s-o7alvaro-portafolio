@@ -1,19 +1,25 @@
 'use client'
 
-import { Skeleton } from '@/components/ui/skeleton'
+import { useState } from 'react'
 import { motion } from 'framer-motion'
 import Image from 'next/image'
-import { useMarsPhotos } from '../hooks/useMarsPhotos'
-import React from 'react'
+import { Skeleton } from '@/components/ui/skeleton'
+import Modal from '@/components/ui/Modal'
+import { CustomPagination } from '@/components/layout/pagination/CustomPagination.components'
+import { MARS_MAX_PAGE, MARS_PAGE_SIZE, type Rover } from '@/constants/nasa/rovers'
+import type { MarsImage } from '@/services/nasa/models/marsImages.interface'
+import { useMarsImages } from '../hooks/useMarsImages'
+import { MarsImageDetail } from './MarsImageDetail'
 
 interface MarsGalleryProps {
-  rover: 'curiosity' | 'opportunity' | 'spirit'
-  camera?: string
-  page?: number
+  rover: Rover
+  search?: string
 }
 
-export const MarsGallery = React.memo(function MarsGallery({ rover, camera, page = 1 }: Readonly<MarsGalleryProps>) {
-  const { data, isLoading, isError } = useMarsPhotos({ rover, sol: 1000, camera, page })
+export function MarsGallery({ rover, search }: Readonly<MarsGalleryProps>) {
+  const [page, setPage] = useState(1)
+  const [selected, setSelected] = useState<MarsImage | null>(null)
+  const { data, isLoading, isError } = useMarsImages({ rover, page, search })
 
   if (isLoading) {
     return (
@@ -29,42 +35,55 @@ export const MarsGallery = React.memo(function MarsGallery({ rover, camera, page
     return <p className="text-red-500 text-center">Error cargando imágenes 🛠️</p>
   }
 
-  if (!data || data?.length === 0) {
-    return <p className="text-center text-muted-foreground">No hay imágenes para esta configuración 🚫</p>
+  if (!data || data.items.length === 0) {
+    return <p className="text-center text-muted-foreground">No hay imágenes para esta búsqueda 🚫</p>
   }
 
+  const totalPages = Math.min(Math.ceil(data.total / MARS_PAGE_SIZE), MARS_MAX_PAGE)
 
   return (
-    <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-6 mt-6">
-      {
-        data?.map((item) => (
-          <motion.div
+    <>
+      <p className="text-center text-sm text-muted-foreground">
+        {data.total} imágenes · página {page} de {totalPages}
+      </p>
+
+      <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-6 mt-6">
+        {data.items.map((item) => (
+          <motion.button
             key={item.id}
+            type="button"
+            onClick={() => setSelected(item)}
             whileHover={{ scale: 1.05 }}
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.4 }}
-            className="bg-background border rounded-xl shadow-md dark:shadow-white/10 overflow-hidden"
+            className="bg-background border rounded-xl shadow-md dark:shadow-white/10 overflow-hidden text-left cursor-pointer"
           >
             <div className="relative w-full h-64">
               <Image
-                src={item.img_src}
-                alt={`Foto de Marte por ${item.rover.name}`}
+                src={item.thumbnail}
+                alt={item.title}
                 fill
-                sizes="auto"
+                sizes="(max-width: 640px) 100vw, (max-width: 768px) 50vw, 33vw"
                 className="object-cover"
-                loading='lazy'
+                loading="lazy"
               />
             </div>
             <div className="p-4">
-              <h3 className="font-bold text-lg text-primary mb-1">{item.camera.full_name}</h3>
-              <p className="text-sm text-muted-foreground">
-              📅 {item.earth_date} | 🚀 {item.rover.name}
-              </p>
+              <h3 className="font-bold text-lg text-primary mb-1 line-clamp-2">{item.title}</h3>
+              <p className="text-sm text-muted-foreground">📅 {item.date}</p>
             </div>
-          </motion.div>
-        ))
-      }   
-    </div>
+          </motion.button>
+        ))}
+      </div>
+
+      {totalPages > 1 && (
+        <CustomPagination currentPage={page} totalPages={totalPages} onPageChangeNext={setPage} />
+      )}
+
+      <Modal open={selected !== null} onClose={() => setSelected(null)}>
+        {selected && <MarsImageDetail image={selected} />}
+      </Modal>
+    </>
   )
-});
+}

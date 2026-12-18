@@ -89,7 +89,8 @@ export function CustomSearch<T = unknown>({
                 }}
                 placeholder={placeholder}
                 disabled={disabled}
-                className="w-full h-14 pl-14 pr-36 md:pr-24 rounded-2xl border-2 border-border bg-background/80 backdrop-blur-sm text-foreground placeholder:text-muted-foreground focus:border-primary focus:outline-none focus:ring-4 focus:ring-primary/10 transition-all duration-300 font-medium text-[12px] md:text-[16px] truncate" //coloca puntos suspensivos cuando el texto es muy largo
+                // El padding derecho deja espacio al botón "Buscar" y, si hay texto, también a la ✖
+                className={`${query ? "pr-44" : "pr-36"} w-full h-14 pl-14 rounded-2xl border-2 border-border bg-background/80 backdrop-blur-sm text-foreground placeholder:text-muted-foreground focus:border-primary focus:outline-none focus:ring-4 focus:ring-primary/10 transition-all duration-300 font-medium text-[12px] md:text-[16px] truncate`} //coloca puntos suspensivos cuando el texto es muy largo
               />
 
               {/* Clear button */}
