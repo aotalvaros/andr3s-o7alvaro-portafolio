@@ -161,12 +161,37 @@ describe("session routes (httpOnly cookies)", () => {
   });
 
   describe("POST /api/auth/logout", () => {
-    it("expires both cookies", async () => {
+    it("closes the session in the backend and expires both cookies", async () => {
+      fetchSpy.mockResolvedValue(new Response(null, { status: 204 }));
+
       const res = await logoutPOST(request("/api/auth/logout", { method: "POST", cookies: `token=${JWT}; refreshToken=${REFRESH}` }));
 
       expect(res.status).toBe(200);
+      expect(upstream().url).toBe(`${BACKEND}/auth/logout`);
+      expect(upstream().init).toMatchObject({ method: "POST", cache: "no-store" });
+      expect(JSON.parse(String(upstream().init.body))).toEqual({ refreshToken: REFRESH });
       expect(setCookie(res, "token")).toMatch(/^token=;.*Max-Age=0/i);
       expect(setCookie(res, "refreshToken")).toMatch(/^refreshToken=;.*Max-Age=0/i);
+    });
+
+    it("does not call the backend without a refresh token", async () => {
+      const res = await logoutPOST(request("/api/auth/logout", { method: "POST", cookies: `token=${JWT}` }));
+
+      expect(res.status).toBe(200);
+      expect(fetchSpy).not.toHaveBeenCalled();
+      expect(setCookie(res, "token")).toMatch(/Max-Age=0/);
+    });
+
+    it.each([
+      ["the backend is down", () => fetchSpy.mockRejectedValue(new TypeError("fetch failed"))],
+      ["the backend fails", () => fetchSpy.mockResolvedValue(json({ error: "x" }, 500))],
+    ])("still expires the cookies when %s", async (_case, setup) => {
+      setup();
+
+      const res = await logoutPOST(request("/api/auth/logout", { method: "POST", cookies: `refreshToken=${REFRESH}` }));
+
+      expect(res.status).toBe(200);
+      expect(setCookie(res, "refreshToken")).toMatch(/Max-Age=0/);
     });
 
     it("rejects a logout from another site", async () => {
@@ -273,7 +298,38 @@ describe("session routes (httpOnly cookies)", () => {
       expect(upstream(2).init).toMatchObject({ method: "POST", body: '{"a":1}' });
       expect((upstream(2).init.headers as Record<string, string>).Authorization).toBe("Bearer new.jwt.token");
       expect(setCookie(res, "token")).toMatch(/^token=new\.jwt\.token;.*HttpOnly/i);
+      // Renovación en paralelo: el backend no rota, la cookie del refresh no se toca.
+      expect(setCookie(res, "refreshToken")).toBe("");
       expect(await res.text()).not.toContain("new.jwt.token");
+    });
+
+    it("stores the rotated refresh token in its httpOnly cookie", async () => {
+      fetchSpy
+        .mockResolvedValueOnce(json({}, 401))
+        .mockResolvedValueOnce(json({ token: "new.jwt.token", refreshToken: "rotated-refresh" }))
+        .mockResolvedValueOnce(json({ status: "success" }));
+
+      const res = await backend("user/profile", { cookies: session });
+      const text = await res.text();
+
+      expect(res.status).toBe(200);
+      expect(setCookie(res, "token")).toMatch(/^token=new\.jwt\.token;/);
+      const refresh = setCookie(res, "refreshToken");
+      expect(refresh).toMatch(/^refreshToken=rotated-refresh;/);
+      expect(refresh).toMatch(/HttpOnly/i);
+      expect(refresh).toMatch(/Max-Age=2592000/);
+      expect(text).not.toContain("rotated-refresh");
+    });
+
+    it("ignores a non-string rotated refresh token", async () => {
+      fetchSpy
+        .mockResolvedValueOnce(json({}, 401))
+        .mockResolvedValueOnce(json({ token: "new.jwt.token", refreshToken: { a: 1 } }))
+        .mockResolvedValueOnce(json({}));
+
+      const res = await backend("user/profile", { cookies: session });
+
+      expect(setCookie(res, "refreshToken")).toBe("");
     });
 
     it("renews directly when the token cookie already expired", async () => {

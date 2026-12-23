@@ -18,7 +18,13 @@ const ALLOWED_ROUTES: Record<string, readonly string[]> = {
 
 type Context = { params: Promise<{ path: string[] }> };
 
-async function refreshAccessToken(refreshToken: string): Promise<string | null> {
+interface RenewedSession {
+  token: string;
+  /** El backend rota el refresh token; no llega si fue una renovación en paralelo. */
+  refreshToken?: string;
+}
+
+async function renewSession(refreshToken: string): Promise<RenewedSession | null> {
   const response = await fetch(backendUrl("auth/refresh-token"), {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -26,8 +32,9 @@ async function refreshAccessToken(refreshToken: string): Promise<string | null> 
     cache: "no-store",
   });
   if (!response.ok) return null;
-  const data = (await response.json().catch(() => ({}))) as { token?: unknown };
-  return typeof data.token === "string" ? data.token : null;
+  const data = (await response.json().catch(() => ({}))) as { token?: unknown; refreshToken?: unknown };
+  if (typeof data.token !== "string") return null;
+  return { token: data.token, refreshToken: typeof data.refreshToken === "string" ? data.refreshToken : undefined };
 }
 
 async function handler(request: NextRequest, { params }: Context) {
@@ -36,7 +43,7 @@ async function handler(request: NextRequest, { params }: Context) {
   if (!ALLOWED_ROUTES[path]?.includes(method)) return jsonError("No encontrado", 404);
   if (method !== "GET" && !isSameOrigin(request)) return jsonError("Origen no permitido", 403);
 
-  let token = request.cookies.get(TOKEN_COOKIE)?.value;
+  const token = request.cookies.get(TOKEN_COOKIE)?.value;
   const refreshToken = request.cookies.get(REFRESH_COOKIE)?.value;
   if (!token && !refreshToken) return jsonError("No autorizado", 401);
 
@@ -52,25 +59,23 @@ async function handler(request: NextRequest, { params }: Context) {
 
   try {
     let response = token ? await callBackend(token) : null;
-    let renewed = false;
+    let renewed: RenewedSession | null = null;
 
     if ((!response || response.status === 401) && refreshToken) {
-      const newToken = await refreshAccessToken(refreshToken);
-      if (!newToken) {
+      renewed = await renewSession(refreshToken);
+      if (!renewed) {
         const expired = jsonError("Sesión expirada", 401);
         clearSessionCookies(expired);
         return expired;
       }
-      token = newToken;
-      renewed = true;
-      response = await callBackend(newToken);
+      response = await callBackend(renewed.token);
     }
 
     const result = new NextResponse(await response!.text(), {
       status: response!.status,
       headers: { "Content-Type": response!.headers.get("content-type") ?? "application/json" },
     });
-    if (renewed && token) setSessionCookies(result, token);
+    if (renewed) setSessionCookies(result, renewed.token, renewed.refreshToken);
     return result;
   } catch {
     return jsonError("Servicio no disponible", 502);
