@@ -1,26 +1,15 @@
-import { deleteCookie } from 'cookies-next';
+import { appHttpClient } from '@/core/infrastructure/http/httpClientFactory';
 
-export const logout = () => {
+export const logout = async () => {
   try {
-    // Limpiar cookies
-    deleteCookie('token', { path: '/' });
-    deleteCookie('refreshToken', { path: '/' });
-    
-    // Limpiar localStorage
-    if (typeof window !== 'undefined') {
-      localStorage.removeItem('token');
-      localStorage.removeItem('refreshToken');
-    }
-    
-    // Redirigir a login usando replace para evitar historial
-    if (typeof window !== 'undefined') {
-      window.location.replace('/login');
-    }
+    // Las cookies son httpOnly: solo el servidor puede borrarlas.
+    await appHttpClient.post('/auth/logout', undefined, { skipErrorToast: true });
   } catch (error) {
     console.error('Error during logout:', error);
-    // Forzar redirección incluso si hay errores
-    if (typeof window !== 'undefined') {
-      window.location.replace('/login');
-    }
+  } finally {
+    localStorage.removeItem('token');
+    localStorage.removeItem('refreshToken');
+    // replace evita volver al panel con el botón "atrás"
+    window.location.replace('/login');
   }
-}
+};

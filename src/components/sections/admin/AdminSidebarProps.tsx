@@ -82,7 +82,7 @@ export function AdminSidebar({ currentView, onViewChange, isOpen, onToggle, pass
                         "w-full justify-start text-destructive hover:bg-destructive/10 hover:text-destructive",
                         !isOpen && "justify-center px-2",
                     )}
-                    onClick={() => logout()}
+                    onClick={() => void logout()}
                     data-testid="logout-button"
                 >
                 <LogOut className={cn("h-5 w-5", isOpen && "mr-3")} />

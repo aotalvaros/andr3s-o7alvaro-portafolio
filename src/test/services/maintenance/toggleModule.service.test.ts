@@ -2,11 +2,11 @@
 import { toggleModule, type ToggleModuleResponse } from "@/services/maintenance/toggleModule.service";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { ToggleModuleRequest } from "@/services/maintenance/models/toggleModuleRequest.interface";
-import { httpClient } from '@/core/infrastructure/http/httpClientFactory';
+import { appHttpClient as httpClient } from '@/core/infrastructure/http/httpClientFactory';
 
 // Mock httpClient factory
 vi.mock('@/core/infrastructure/http/httpClientFactory', () => ({
-  httpClient: {
+  appHttpClient: {
     get: vi.fn(),
     post: vi.fn(),
     put: vi.fn(),
@@ -40,7 +40,7 @@ describe('Toggle Module Service', () => {
       const result = await toggleModule(mockRequest);
 
       expect(mockHttpClient.post).toHaveBeenCalledWith(
-        '/modules/toggle',
+        '/backend/modules/toggle',
         mockRequest,
         { showLoading: false }
       );
@@ -87,7 +87,7 @@ describe('Toggle Module Service', () => {
       expect(result.message).toBe('Module deactivated');
     });
 
-    it('should call the correct endpoint /modules/toggle', async () => {
+    it('should call the correct endpoint /backend/modules/toggle', async () => {
       const mockRequest: ToggleModuleRequest = {
         moduleName: 'test-module',
         status: true
@@ -101,7 +101,7 @@ describe('Toggle Module Service', () => {
       await toggleModule(mockRequest);
 
       const callArgs = mockHttpClient.post.mock.calls[0];
-      expect(callArgs[0]).toBe('/modules/toggle');
+      expect(callArgs[0]).toBe('/backend/modules/toggle');
     });
 
     it('should pass the complete request payload', async () => {
@@ -120,7 +120,7 @@ describe('Toggle Module Service', () => {
       await toggleModule(request);
 
       expect(mockHttpClient.post).toHaveBeenCalledWith(
-        '/modules/toggle',
+        '/backend/modules/toggle',
         request,
         expect.any(Object)
       );
@@ -181,7 +181,7 @@ describe('Toggle Module Service', () => {
       await toggleModule(request);
 
       expect(mockHttpClient.post).toHaveBeenCalledWith(
-        '/modules/toggle',
+        '/backend/modules/toggle',
         expect.objectContaining({
           moduleName: '550e8400-e29b-41d4-a716-446655440000'
         }),
@@ -205,7 +205,7 @@ describe('Toggle Module Service', () => {
       await toggleModule(request);
 
       expect(mockHttpClient.post).toHaveBeenCalledWith(
-        '/modules/toggle',
+        '/backend/modules/toggle',
         request,
         expect.objectContaining({
           showLoading: false

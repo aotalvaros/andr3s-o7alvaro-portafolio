@@ -47,7 +47,6 @@ describe("ProtectedRoute", () => {
         user: null,
         isLoading: false,
         isInitialized: false,
-        clearAuth: vi.fn(),
       });
 
       render(
@@ -67,7 +66,6 @@ describe("ProtectedRoute", () => {
         user: null,
         isLoading: true,
         isInitialized: true,
-        clearAuth: vi.fn(),
       });
 
       render(
@@ -87,7 +85,6 @@ describe("ProtectedRoute", () => {
         user: null,
         isLoading: true,
         isInitialized: false,
-        clearAuth: vi.fn(),
       });
 
       render(
@@ -108,7 +105,6 @@ describe("ProtectedRoute", () => {
         user: mockUser,
         isLoading: false,
         isInitialized: true,
-        clearAuth: vi.fn(),
       });
 
       render(
@@ -128,7 +124,6 @@ describe("ProtectedRoute", () => {
         user: mockUser,
         isLoading: false,
         isInitialized: true,
-        clearAuth: vi.fn(),
       });
 
       render(
@@ -152,7 +147,6 @@ describe("ProtectedRoute", () => {
         user: mockUser,
         isLoading: false,
         isInitialized: true,
-        clearAuth: vi.fn(),
       });
 
       render(
@@ -176,7 +170,6 @@ describe("ProtectedRoute", () => {
         user: null,
         isLoading: false,
         isInitialized: true,
-        clearAuth: vi.fn(),
       });
 
       const { container } = render(
@@ -199,7 +192,6 @@ describe("ProtectedRoute", () => {
         user: null,
         isLoading: false,
         isInitialized: false,
-        clearAuth: vi.fn(),
       });
 
       render(
@@ -218,7 +210,6 @@ describe("ProtectedRoute", () => {
         user: null,
         isLoading: true,
         isInitialized: true,
-        clearAuth: vi.fn(),
       });
 
       render(
@@ -237,7 +228,6 @@ describe("ProtectedRoute", () => {
         user: null,
         isLoading: false,
         isInitialized: true,
-        clearAuth: vi.fn(),
       });
 
       const { container } = render(
@@ -257,7 +247,6 @@ describe("ProtectedRoute", () => {
         user: null,
         isLoading: false,
         isInitialized: true,
-        clearAuth: vi.fn(),
       });
 
       const { container } = render(
@@ -278,7 +267,6 @@ describe("ProtectedRoute", () => {
         user: null,
         isLoading: false,
         isInitialized: true,
-        clearAuth: vi.fn(),
       });
 
       render(
@@ -299,7 +287,6 @@ describe("ProtectedRoute", () => {
         user: null,
         isLoading: false,
         isInitialized: true,
-        clearAuth: vi.fn(),
       });
 
       render(
@@ -329,7 +316,6 @@ describe("ProtectedRoute", () => {
         user: null,
         isLoading: true,
         isInitialized: false,
-        clearAuth: vi.fn(),
       });
 
       rerender(
@@ -346,7 +332,6 @@ describe("ProtectedRoute", () => {
         user: mockUser,
         isLoading: false,
         isInitialized: true,
-        clearAuth: vi.fn(),
       });
 
       rerender(
@@ -374,7 +359,6 @@ describe("ProtectedRoute", () => {
         user: null,
         isLoading: true,
         isInitialized: false,
-        clearAuth: vi.fn(),
       });
 
       rerender(
@@ -392,7 +376,6 @@ describe("ProtectedRoute", () => {
         user: null,
         isLoading: false,
         isInitialized: true,
-        clearAuth: vi.fn(),
       });
 
       rerender(
@@ -419,7 +402,6 @@ describe("ProtectedRoute", () => {
         user: mockUser,
         isLoading: false,
         isInitialized: true,
-        clearAuth: vi.fn(),
       });
 
       rerender(
@@ -436,7 +418,6 @@ describe("ProtectedRoute", () => {
         user: null,
         isLoading: false,
         isInitialized: true,
-        clearAuth: vi.fn(),
       });
 
       rerender(
@@ -464,7 +445,6 @@ describe("ProtectedRoute", () => {
         user: mockUser,
         isLoading: false,
         isInitialized: true,
-        clearAuth: vi.fn(),
       });
 
       rerender(
@@ -480,7 +460,6 @@ describe("ProtectedRoute", () => {
         user: null,
         isLoading: false,
         isInitialized: true,
-        clearAuth: vi.fn(),
       });
 
       rerender(
@@ -503,7 +482,6 @@ describe("ProtectedRoute", () => {
         user: mockUser,
         isLoading: false,
         isInitialized: true,
-        clearAuth: vi.fn(),
       });
 
       render(
@@ -531,7 +509,6 @@ describe("ProtectedRoute", () => {
         user: partialUser as unknown as User,
         isLoading: false,
         isInitialized: true,
-        clearAuth: vi.fn(),
       });
 
       render(
@@ -549,7 +526,6 @@ describe("ProtectedRoute", () => {
         user: null,
         isLoading: false,
         isInitialized: true,
-        clearAuth: vi.fn(),
       });
 
       const { rerender } = render(
