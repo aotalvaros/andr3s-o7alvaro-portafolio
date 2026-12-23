@@ -47,7 +47,6 @@ describe("PublicRoute", () => {
         user: null,
         isLoading: false,
         isInitialized: false,
-        clearAuth: vi.fn(),
       });
 
       render(
@@ -67,7 +66,6 @@ describe("PublicRoute", () => {
         user: null,
         isLoading: true,
         isInitialized: true,
-        clearAuth: vi.fn(),
       });
 
       render(
@@ -87,7 +85,6 @@ describe("PublicRoute", () => {
         user: null,
         isLoading: true,
         isInitialized: false,
-        clearAuth: vi.fn(),
       });
 
       render(
@@ -108,7 +105,6 @@ describe("PublicRoute", () => {
         user: null,
         isLoading: false,
         isInitialized: true,
-        clearAuth: vi.fn(),
       });
 
       render(
@@ -129,7 +125,6 @@ describe("PublicRoute", () => {
         user: null,
         isLoading: false,
         isInitialized: true,
-        clearAuth: vi.fn(),
       });
 
       render(
@@ -157,7 +152,6 @@ describe("PublicRoute", () => {
         user: null,
         isLoading: false,
         isInitialized: true,
-        clearAuth: vi.fn(),
       });
 
       render(
@@ -181,7 +175,6 @@ describe("PublicRoute", () => {
         user: mockUser,
         isLoading: false,
         isInitialized: true,
-        clearAuth: vi.fn(),
       });
 
       render(
@@ -201,7 +194,6 @@ describe("PublicRoute", () => {
         user: mockUser,
         isLoading: false,
         isInitialized: true,
-        clearAuth: vi.fn(),
       });
 
       render(
@@ -221,7 +213,6 @@ describe("PublicRoute", () => {
         user: mockUser,
         isLoading: false,
         isInitialized: false,
-        clearAuth: vi.fn(),
       });
 
       render(
@@ -240,7 +231,6 @@ describe("PublicRoute", () => {
         user: mockUser,
         isLoading: true,
         isInitialized: true,
-        clearAuth: vi.fn(),
       });
 
       render(
@@ -259,7 +249,6 @@ describe("PublicRoute", () => {
         user: null,
         isLoading: false,
         isInitialized: true,
-        clearAuth: vi.fn(),
       });
 
       render(
@@ -280,7 +269,6 @@ describe("PublicRoute", () => {
         user: mockUser,
         isLoading: false,
         isInitialized: true,
-        clearAuth: vi.fn(),
       });
 
       render(
@@ -301,7 +289,6 @@ describe("PublicRoute", () => {
         user: mockUser,
         isLoading: false,
         isInitialized: true,
-        clearAuth: vi.fn(),
       });
 
       render(
@@ -331,7 +318,6 @@ describe("PublicRoute", () => {
         user: null,
         isLoading: true,
         isInitialized: false,
-        clearAuth: vi.fn(),
       });
 
       rerender(
@@ -348,7 +334,6 @@ describe("PublicRoute", () => {
         user: null,
         isLoading: false,
         isInitialized: true,
-        clearAuth: vi.fn(),
       });
 
       rerender(
@@ -376,7 +361,6 @@ describe("PublicRoute", () => {
         user: null,
         isLoading: true,
         isInitialized: false,
-        clearAuth: vi.fn(),
       });
 
       rerender(
@@ -394,7 +378,6 @@ describe("PublicRoute", () => {
         user: mockUser,
         isLoading: false,
         isInitialized: true,
-        clearAuth: vi.fn(),
       });
 
       rerender(
@@ -422,7 +405,6 @@ describe("PublicRoute", () => {
         user: null,
         isLoading: false,
         isInitialized: true,
-        clearAuth: vi.fn(),
       });
 
       rerender(
@@ -439,7 +421,6 @@ describe("PublicRoute", () => {
         user: mockUser,
         isLoading: false,
         isInitialized: true,
-        clearAuth: vi.fn(),
       });
 
       rerender(
@@ -467,7 +448,6 @@ describe("PublicRoute", () => {
         user: null,
         isLoading: false,
         isInitialized: false,
-        clearAuth: vi.fn(),
       });
 
       rerender(
@@ -484,7 +464,6 @@ describe("PublicRoute", () => {
         user: null,
         isLoading: true,
         isInitialized: true,
-        clearAuth: vi.fn(),
       });
 
       rerender(
@@ -501,7 +480,6 @@ describe("PublicRoute", () => {
         user: mockUser,
         isLoading: false,
         isInitialized: true,
-        clearAuth: vi.fn(),
       });
 
       rerender(
@@ -524,7 +502,6 @@ describe("PublicRoute", () => {
         user: mockUser,
         isLoading: false,
         isInitialized: true,
-        clearAuth: vi.fn(),
       });
 
       render(
@@ -543,7 +520,6 @@ describe("PublicRoute", () => {
         user: null,
         isLoading: false,
         isInitialized: true,
-        clearAuth: vi.fn(),
       });
 
       render(
@@ -565,7 +541,6 @@ describe("PublicRoute", () => {
         user: null,
         isLoading: false,
         isInitialized: true,
-        clearAuth: vi.fn(),
       });
 
       render(
@@ -585,7 +560,6 @@ describe("PublicRoute", () => {
         user: mockUser,
         isLoading: false,
         isInitialized: true,
-        clearAuth: vi.fn(),
       });
 
       const { rerender } = render(
@@ -621,7 +595,6 @@ describe("PublicRoute", () => {
         user: null,
         isLoading: false,
         isInitialized: false,
-        clearAuth: vi.fn(),
       });
 
       render(
@@ -640,7 +613,6 @@ describe("PublicRoute", () => {
         user: mockUser,
         isLoading: false,
         isInitialized: true,
-        clearAuth: vi.fn(),
       });
 
       render(
@@ -659,7 +631,6 @@ describe("PublicRoute", () => {
         user: mockUser,
         isLoading: true,
         isInitialized: false,
-        clearAuth: vi.fn(),
       });
 
       render(

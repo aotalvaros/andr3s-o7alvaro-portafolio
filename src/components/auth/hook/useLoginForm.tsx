@@ -2,7 +2,6 @@ import { AuthFormData, authSchema } from "@/schemas/auth.schema";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
 import { useLogin } from "./useLogin";
-import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { useIsMobile } from '@/hooks/useIsMobile';
 import { useRecaptcha } from '@/hooks/useRecaptcha';
@@ -12,7 +11,6 @@ export const useLoginForm = () => {
     const { recaptchaRef, isVerified, onChangeReCaptcha } = useRecaptcha();
 
     const { auth } = useLogin()
-    const router = useRouter();
      const isMobile = useIsMobile()
 
     const [showPassword, setShowPassword] = useState(false);
@@ -30,11 +28,15 @@ export const useLoginForm = () => {
         if (isVerified) {
             return;
         }
-        await auth(data, {
-            onSuccess: () => {
-                router.push("/admin");
-            }
-        });
+        try {
+            await auth(data);
+            // Navegación completa: el servidor arma /admin con las cookies nuevas
+            // y el cliente arranca limpio (una sola navegación, sin carreras).
+            // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- navegación completa intencional tras el login
+            window.location.assign("/admin");
+        } catch {
+            // El ErrorInterceptor ya mostró el mensaje (p. ej. "Contraseña incorrecta").
+        }
     };
 
     return {
