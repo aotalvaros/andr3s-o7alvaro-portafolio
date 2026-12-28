@@ -15,7 +15,6 @@ vi.mock('@/hooks/useAuth', () => ({
     isAuthenticated: true,
     isLoading: false,
     isInitialized: true,
-    clearAuth: vi.fn(),
   })),
 }));
 

@@ -1,353 +1,112 @@
-/* eslint-disable @typescript-eslint/no-explicit-any */
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { renderHook, waitFor } from '@testing-library/react';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { toast } from 'sonner';
-import { setCookie } from 'cookies-next';
-import React from 'react';
-import { useLogin } from '@/components/auth/hook/useLogin';
-import { useLoadingStore } from '../../../../store/loadingStore';
-import { httpClient } from '@/core/infrastructure/http/httpClientFactory'
+import { describe, it, expect, vi, beforeEach } from "vitest";
+import { act, renderHook, waitFor } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import type { ReactNode } from "react";
+import { toast } from "sonner";
+import { useLogin } from "@/components/auth/hook/useLogin";
+import { appHttpClient } from "@/core/infrastructure/http/httpClientFactory";
+import { useLoadingStore } from "@/store/loadingStore";
+import { PROFILE_KEY } from "@/hooks/useAuth";
 
-vi.mock('@/core/infrastructure/http/httpClientFactory', () => ({
-  httpClient: {
-    post: vi.fn(),
-  },
-}))
+vi.mock("@/core/infrastructure/http/httpClientFactory", () => ({
+  appHttpClient: { post: vi.fn() },
+}));
+vi.mock("sonner", () => ({ toast: { success: vi.fn(), warning: vi.fn() } }));
+vi.mock("@/store/loadingStore", () => ({ useLoadingStore: vi.fn() }));
 
-vi.mock('../../../../store/loadingStore');
+const mockPost = vi.mocked(appHttpClient.post);
+const setLoading = vi.fn();
 
-vi.mock('sonner');
-vi.mock('cookies-next');
+const setup = () => {
+  const client = new QueryClient({ defaultOptions: { mutations: { retry: false } } });
+  client.setQueryData([PROFILE_KEY], null);
+  function Wrapper({ children }: { children: ReactNode }) {
+    return <QueryClientProvider client={client}>{children}</QueryClientProvider>;
+  }
+  return { client, ...renderHook(() => useLogin(), { wrapper: Wrapper }) };
+};
 
-describe('useLogin', () => {
-  let queryClient: QueryClient;
-  const mockSetLoading = vi.fn();
-  
-  // Mock de localStorage
-  const localStorageMock = (() => {
-    let store: Record<string, string> = {};
-    return {
-      getItem: (key: string) => store[key] || null,
-      setItem: (key: string, value: string) => {
-        store[key] = value?.toString();
-      },
-      removeItem: (key: string) => {
-        delete store[key];
-      },
-      clear: () => {
-        store = {};
-      },
-    };
-  })();
+const credentials = { email: "admin@example.com", password: "secret123" };
 
-  const mockLoginResponse = {
-      token: 'mock-access-token-123',
-      refreshToken: 'mock-refresh-token-456',
-      user: {
-        id: '1',
-        email: 'test@example.com',
-        name: 'Test User',
-      },
-    };
-
-
+describe("useLogin", () => {
   beforeEach(() => {
-
-    vi.mocked(httpClient.post).mockResolvedValue(mockLoginResponse);
-
-    // Reset de queryClient para cada test
-    queryClient = new QueryClient({
-      defaultOptions: {
-        queries: { retry: false },
-        mutations: { retry: false },
-      },
-    });
-
-    // Mock de localStorage
-    Object.defineProperty(window, 'localStorage', {
-      value: localStorageMock,
-      writable: true,
-    });
-
-    vi.mocked(useLoadingStore).mockImplementation((selector: any) => {
-      const state = {
-        setLoading: mockSetLoading,
-        isLoading: false,
-      };
-      // Si hay selector, ejecutarlo; si no, devolver todo el estado
-      return selector ? selector(state) : state;
-    });
-
-    // Limpiar mocks
     vi.clearAllMocks();
-    localStorageMock.clear();
+    localStorage.clear();
+    vi.mocked(useLoadingStore).mockImplementation(((selector: (s: { setLoading: typeof setLoading }) => unknown) =>
+      selector({ setLoading })) as unknown as typeof useLoadingStore);
   });
 
-  afterEach(() => {
-    queryClient.clear();
+  it("posts the credentials to the Next login route", async () => {
+    mockPost.mockResolvedValue({ message: "Inicio de sesión exitoso", mustChangePassword: false });
+    const { result } = setup();
+
+    await act(() => result.current.auth(credentials));
+
+    expect(mockPost).toHaveBeenCalledWith("/auth/login", credentials);
+    expect(toast.success).toHaveBeenCalledWith("Inicio de sesión exitoso");
+    expect(toast.warning).not.toHaveBeenCalled();
   });
 
-  const wrapper = ({ children }: { children: React.ReactNode }) => (
-    <QueryClientProvider client={queryClient}>
-      {children}
-    </QueryClientProvider>
-  );
+  it("does not store any token in the browser", async () => {
+    mockPost.mockResolvedValue({ message: "ok", mustChangePassword: false });
+    const setItem = vi.spyOn(Storage.prototype, "setItem");
+    const { result } = setup();
 
-  describe('Initialization', () => {
-    it('should initialize with correct default values', () => {
-      const { result } = renderHook(() => useLogin(), { wrapper });
+    await act(() => result.current.auth(credentials));
 
-      expect(result.current.auth).toBeDefined();
-      expect(result.current.isLoading).toBe(false);
-    });
-
-    it('should call setLoading with false on mount', () => {
-      renderHook(() => useLogin(), { wrapper });
-
-      expect(mockSetLoading).toHaveBeenCalledWith(false);
-    });
+    expect(setItem).not.toHaveBeenCalled();
+    expect(document.cookie).not.toContain("token");
   });
 
-  describe('Successful Login', () => {
+  it("removes legacy tokens but keeps the cached profile (no second navigation)", async () => {
+    localStorage.setItem("token", "legacy");
+    localStorage.setItem("refreshToken", "legacy");
+    mockPost.mockResolvedValue({ message: "ok", mustChangePassword: false });
+    const { result, client } = setup();
 
-    const loginPayload = {
-      email: 'test@example.com',
-      password: 'password123',
-    };
+    await act(() => result.current.auth(credentials));
 
-
-    it('should call login service with correct payload', async () => {
-      const { result } = renderHook(() => useLogin(), { wrapper });
-
-      await result.current.auth(loginPayload);
-
-      expect(httpClient.post).toHaveBeenCalledWith('/auth/login', loginPayload);
-      expect(httpClient.post).toHaveBeenCalledTimes(1);
-    });
-
-    it('should set cookies with correct values and configuration', async () => {
-      const { result } = renderHook(() => useLogin(), { wrapper });
-
-      await result.current.auth(loginPayload);
-
-      await waitFor(() => {
-        expect(setCookie).toHaveBeenCalledWith('token', mockLoginResponse.token, {
-          path: '/',
-          secure: process.env.NODE_ENV === 'production',
-          sameSite: 'strict',
-          maxAge: 60 * 60 * 24 * 7, // 7 días
-        });
-
-        expect(setCookie).toHaveBeenCalledWith('refreshToken', mockLoginResponse.refreshToken, {
-          path: '/',
-          secure: process.env.NODE_ENV === 'production',
-          sameSite: 'strict',
-          maxAge: 60 * 60 * 24 * 30, // 30 días
-        });
-      });
-    });
-
-    it('should store token in localStorage', async () => {
-      const { result } = renderHook(() => useLogin(), { wrapper });
-
-      await result.current.auth(loginPayload);
-
-      await waitFor(() => {
-        expect(localStorage.getItem('token')).toBe(mockLoginResponse.token);
-      });
-    });
-
-    it('should show success toast message', async () => {
-      const { result } = renderHook(() => useLogin(), { wrapper });
-
-      await result.current.auth(loginPayload);
-
-      await waitFor(() => {
-        expect(toast.success).toHaveBeenCalledWith('Inicio de sesión exitoso');
-      });
-    });
-
-    it('should show the password-change warning when mustChangePassword is true', async () => {
-      const response = {
-        ...mockLoginResponse,
-        mustChangePassword: true,
-        message: 'Inicio de sesión exitoso. Debe cambiar su contraseña al entrar al sistema.',
-      };
-
-      vi.mocked(httpClient.post).mockResolvedValue(response as any);
-
-      const { result } = renderHook(() => useLogin(), { wrapper });
-
-      await result.current.auth(loginPayload);
-
-      await waitFor(() => {
-        expect(toast.success).toHaveBeenCalledWith(response.message);
-        expect(toast.warning).toHaveBeenCalledWith('Debes cambiar tu contraseña antes de continuar.');
-      });
-    });
-
-    it('should return login response data', async () => {
-      const { result } = renderHook(() => useLogin(), { wrapper });
-
-      const response = await result.current.auth(loginPayload);
-
-      expect(response).toEqual(mockLoginResponse);
-    });
+    expect(localStorage.getItem("token")).toBeNull();
+    expect(localStorage.getItem("refreshToken")).toBeNull();
+    // Si se borrara, PublicRoute volvería a pedir el perfil y navegaría a /admin
+    // al mismo tiempo que useLoginForm.
+    expect(client.getQueryData([PROFILE_KEY])).toBeNull();
   });
 
-  describe('Failed Login', () => {
-    const loginPayload = {
-      email: 'test@example.com',
-      password: 'wrongpassword',
-    };
+  it("warns when the password must be changed and uses a default message", async () => {
+    mockPost.mockResolvedValue({ message: "", mustChangePassword: true });
+    const { result } = setup();
 
-    it('should not set cookies on error', async () => {
-      vi.mocked(httpClient.post).mockRejectedValue(new Error('Error'));
+    await act(() => result.current.auth(credentials));
 
-      const { result } = renderHook(() => useLogin(), { wrapper });
-
-      try {
-        await result.current.auth(loginPayload);
-      } catch (error) {
-        expect(error).toBeInstanceOf(Error);
-      }
-
-      await waitFor(() => {
-        expect(setCookie).not.toHaveBeenCalled();
-      });
-    });
-
-    it('should not store token in localStorage on error', async () => {
-      vi.mocked(httpClient.post).mockRejectedValue(new Error('Error'));
-
-      const { result } = renderHook(() => useLogin(), { wrapper });
-
-      try {
-        await result.current.auth(loginPayload);
-      } catch (error) {
-        expect(error).toBeInstanceOf(Error);
-      }
-
-      expect(localStorage.getItem('token')).toBeNull();
-    });
+    expect(toast.success).toHaveBeenCalledWith("Inicio de sesión exitoso");
+    expect(toast.warning).toHaveBeenCalledWith("Debes cambiar tu contraseña antes de continuar.");
   });
 
-  describe('Loading State', () => {
-    it('should set loading to true when mutation starts', async () => {
-      vi.mocked(httpClient.post).mockImplementation(
-        () => new Promise((resolve) => setTimeout(resolve, 100))
-      );
+  it("propagates login errors without touching the session", async () => {
+    mockPost.mockRejectedValue(new Error("Contraseña incorrecta"));
+    const { result, client } = setup();
 
-      const { result } = renderHook(() => useLogin(), { wrapper });
-
-      result.current.auth({ email: 'test@example.com', password: 'password' });
-
-      await waitFor(() => {
-        expect(result.current.isLoading).toBe(true);
-      });
-    });
-
-    it('should call setLoading with true during mutation', async () => {
-      vi.mocked(httpClient.post).mockImplementation(
-        () => new Promise((resolve) => setTimeout(resolve, 100))
-      );
-
-      const { result } = renderHook(() => useLogin(), { wrapper });
-
-      result.current.auth({ email: 'test@example.com', password: 'password' });
-
-      await waitFor(() => {
-        expect(mockSetLoading).toHaveBeenCalledWith(true);
-      });
-    });
-
-    it('should set loading to false after successful mutation', async () => {
-      vi.mocked(httpClient.post).mockResolvedValue({
-        token: 'token',
-        refreshToken: 'refreshToken',
-      });
-
-      const { result } = renderHook(() => useLogin(), { wrapper });
-
-      await result.current.auth({ email: 'test@example.com', password: 'password' });
-
-      await waitFor(() => {
-        expect(result.current.isLoading).toBe(false);
-        expect(mockSetLoading).toHaveBeenCalledWith(false);
-      });
-    });
-
-    it('should set loading to false after failed mutation', async () => {
-      vi.mocked(httpClient.post).mockRejectedValue(new Error('Error'));
-
-      const { result } = renderHook(() => useLogin(), { wrapper });
-
-      try {
-        await result.current.auth({ email: 'test@example.com', password: 'password' });
-      } catch (error) {
-        expect(error).toBeInstanceOf(Error);
-      }
-
-      await waitFor(() => {
-        expect(result.current.isLoading).toBe(false);
-        expect(mockSetLoading).toHaveBeenCalledWith(false);
-      });
-    });
+    await expect(act(() => result.current.auth(credentials))).rejects.toThrow("Contraseña incorrecta");
+    expect(toast.success).not.toHaveBeenCalled();
+    expect(client.getQueryData([PROFILE_KEY])).toBeNull();
   });
 
-  describe('Cookie Security Configuration', () => {
-    it('should set correct maxAge for token cookie (7 days)', async () => {
-      vi.mocked(httpClient.post).mockResolvedValue({
-        token: 'token',
-        refreshToken: 'refreshToken',
-      });
+  it("reports the loading state", async () => {
+    let resolve!: (value: unknown) => void;
+    mockPost.mockReturnValue(new Promise((r) => (resolve = r)));
+    const { result } = setup();
 
-      const { result } = renderHook(() => useLogin(), { wrapper });
-
-      await result.current.auth({ email: 'test@example.com', password: 'password' });
-
-      await waitFor(() => {
-        expect(setCookie).toHaveBeenCalledWith(
-          'token',
-          'token',
-          expect.objectContaining({ maxAge: 60 * 60 * 24 * 7 })
-        );
-      });
+    let pending!: Promise<unknown>;
+    act(() => {
+      pending = result.current.auth(credentials);
     });
+    await waitFor(() => expect(setLoading).toHaveBeenCalledWith(true));
 
-    it('should set correct maxAge for refreshToken cookie (30 days)', async () => {
-      vi.mocked(httpClient.post).mockResolvedValue({
-        token: 'token',
-        refreshToken: 'refreshToken',
-      });
-
-      const { result } = renderHook(() => useLogin(), { wrapper });
-
-      await result.current.auth({ email: 'test@example.com', password: 'password' });
-
-      await waitFor(() => {
-        expect(setCookie).toHaveBeenCalledWith(
-          'refreshToken',
-          'refreshToken',
-          expect.objectContaining({ maxAge: 60 * 60 * 24 * 30 })
-        );
-      });
+    await act(async () => {
+      resolve({ message: "ok", mustChangePassword: false });
+      await pending;
     });
-  });
-
-  describe('Multiple Login Attempts', () => {
-    it('should handle multiple sequential login attempts', async () => {
-      const mockResponse = { token: 'token', refreshToken: 'refreshToken' };
-      vi.mocked(httpClient.post).mockResolvedValue(mockResponse);
-
-      const { result } = renderHook(() => useLogin(), { wrapper });
-
-      await result.current.auth({ email: 'user1@example.com', password: 'pass1' });
-      await result.current.auth({ email: 'user2@example.com', password: 'pass2' });
-
-      expect(httpClient.post).toHaveBeenCalledTimes(2);
-      expect(toast.success).toHaveBeenCalledTimes(2);
-    });
+    await waitFor(() => expect(setLoading).toHaveBeenLastCalledWith(false));
   });
 });

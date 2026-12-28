@@ -38,7 +38,6 @@ describe('UserProfile', () => {
       isLoading,
       isAuthenticated: !!user,
       isInitialized: true,
-      clearAuth: vi.fn(),
     });
 
     const client = new QueryClient({
@@ -127,7 +126,6 @@ describe('UserProfile', () => {
       isLoading: false,
       isAuthenticated: true,
       isInitialized: true,
-      clearAuth: vi.fn(),
     });
     rerender(
       <QueryClientProvider client={client}>
@@ -149,7 +147,6 @@ describe('UserProfile', () => {
       isLoading: false,
       isAuthenticated: true,
       isInitialized: true,
-      clearAuth: vi.fn(),
     });
     rerender(
       <QueryClientProvider client={client}>

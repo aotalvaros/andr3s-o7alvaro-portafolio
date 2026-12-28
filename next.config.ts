@@ -6,11 +6,8 @@ const nextConfig: NextConfig = {
     remotePatterns: [
       {
         protocol: "https",
-        hostname: "mars.jpl.nasa.gov",
-      },
-      {
-        protocol: "https",
-        hostname: "mars.nasa.gov",
+        hostname: "images-assets.nasa.gov",
+        pathname: "/image/**",
       },
       {
         protocol: "https",

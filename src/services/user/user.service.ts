@@ -1,4 +1,4 @@
-import { httpClient } from '@/core/infrastructure/http/httpClientFactory';
+import { appHttpClient } from '@/core/infrastructure/http/httpClientFactory';
 import { User } from '@/core/domain/entities/User';
 
 interface UserProfileResponse {
@@ -17,15 +17,16 @@ export interface UpdatePasswordPayload {
   newPassword: string;
 }
 
+// Sin toast: un 401 aquí solo significa "no hay sesión" (useAuth lo interpreta).
 export const getUserProfile = async (): Promise<User> => {
-  const response = await httpClient.get<UserProfileResponse>('/user/profile');
+  const response = await appHttpClient.get<UserProfileResponse>('/backend/user/profile', { skipErrorToast: true });
   return response.data;
 };
 
 export const updateUserProfile = async (payload: UpdateProfilePayload): Promise<void> => {
-  await httpClient.patch('/user/profile', payload);
+  await appHttpClient.patch('/backend/user/profile', payload);
 };
 
 export const updateUserPassword = async (payload: UpdatePasswordPayload): Promise<void> => {
-  await httpClient.patch('/user/password', payload);
+  await appHttpClient.patch('/backend/user/password', payload);
 };

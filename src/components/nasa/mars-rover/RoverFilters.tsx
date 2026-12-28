@@ -2,57 +2,48 @@
 
 import { useState } from 'react'
 import { MarsGallery } from './MarsGallery'
-import { Button } from '@/components/ui/button'
-import { cameras } from '@/constants/nasa/cameras'
-import { rovers } from '@/constants/nasa/rovers'
+import { CustomSearch } from '@/components/ui/CustomSearch'
+import { useDebounce } from '@/hooks/useDebounce'
+import { rovers, type Rover } from '@/constants/nasa/rovers'
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 
-export function RoverFilters() {
-  const [rover, setRover] = useState<'curiosity' | 'opportunity' | 'spirit'>('curiosity')
-  const [camera, setCamera] = useState<string | undefined>(undefined)
+const SEARCH_DEBOUNCE_MS = 400
 
-  const cameraOptions = cameras[rover]
+const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1)
+
+export function RoverFilters() {
+  const [rover, setRover] = useState<Rover>('perseverance')
+  const [search, setSearch] = useState('')
+  const debouncedSearch = useDebounce(search.trim(), SEARCH_DEBOUNCE_MS)
 
   return (
     <section className="space-y-8">
-      <div className="flex flex-col md:flex-row items-center justify-center gap-4 flex-wrap">
-        {/* Rover selector */}
-        <Select value={rover} onValueChange={(value) => setRover(value as 'curiosity' | 'opportunity' | 'spirit')}>
-          <SelectTrigger className="w-40">
+      <div className="flex flex-col md:flex-row items-center justify-center gap-4">
+        <Select value={rover} onValueChange={(value) => setRover(value as Rover)}>
+          <SelectTrigger className="w-44" aria-label="Rover">
             <SelectValue placeholder="Rover" />
           </SelectTrigger>
           <SelectContent>
             <SelectGroup>
               {rovers.map((r) => (
-                <SelectItem key={r} value={r}>{r.charAt(0).toUpperCase() + r.slice(1)}</SelectItem>
+                <SelectItem key={r} value={r}>{capitalize(r)}</SelectItem>
               ))}
             </SelectGroup>
           </SelectContent>
         </Select>
 
-        {/* Cámara */}
-        <Select value={camera ?? 'all'} onValueChange={(value) => { setCamera(value === 'all' ? undefined : value)}}>
-          <SelectTrigger className="w-52">
-            <SelectValue placeholder="Cámara (opcional)" />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">Todas</SelectItem>
-            {cameraOptions.map((cam) => (
-              <SelectItem key={cam} value={cam.toLowerCase()}>
-                {cam}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-
-
-        <Button onClick={() => window.scrollTo({ top: 500, behavior: 'smooth' })} className="text-white bg-primary-foreground dark:bg-secondary-foreground dark:text-primary-foreground">
-          🔭 Explorar
-        </Button>
+        <div className="w-full md:flex-1 md:max-w-xl">
+          <CustomSearch
+            onSearch={setSearch}
+            placeholder="Busca en inglés: crater, selfie, sunset..."
+            textExample={['crater', 'selfie', 'sunset']}
+            classNameContainer="mx-0"
+          />
+        </div>
       </div>
 
-      {/* Galería dinámica */}
-      <MarsGallery rover={rover} camera={camera} />
+      {/* El key reinicia la página al cambiar de rover o de búsqueda */}
+      <MarsGallery key={`${rover}-${debouncedSearch}`} rover={rover} search={debouncedSearch} />
     </section>
   )
 }

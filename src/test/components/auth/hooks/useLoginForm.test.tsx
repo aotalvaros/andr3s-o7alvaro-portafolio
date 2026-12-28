@@ -10,12 +10,6 @@ import { useRecaptcha } from '@/hooks/useRecaptcha';
 vi.mock('@/hooks/useIsMobile');
 vi.mock("@/components/auth/hook/useLogin");
 vi.mock('@/hooks/useRecaptcha');
-vi.mock("next/navigation", () => ({
-  useRouter: () => ({
-    push: vi.fn(),
-    query: {},
-  }),
-}));
 vi.mock("react-hook-form", async (importActual) => {
   const actual = await importActual<typeof import("react-hook-form")>();
   return {
@@ -95,31 +89,59 @@ describe("useLoginForm", () => {
     expect(result.current.showPassword).toBe(true);
   });
 
-  it("should call auth function on form submission", async () => {
-    const { result } = renderHook(() => useLoginForm());
+  describe("after submitting", () => {
+    const assign = vi.fn();
+    const originalLocation = window.location;
     const mockFormData = { email: "test@test.com", password: "password123" };
 
-    await act(async () => {
-      await result.current.onSubmit(mockFormData);
+    beforeEach(() => {
+      Object.defineProperty(window, "location", { configurable: true, value: { ...originalLocation, assign } });
     });
 
-    expect(mockauth).toHaveBeenCalledWith(mockFormData, {
-      onSuccess: expect.any(Function),
+    afterEach(() => {
+      Object.defineProperty(window, "location", { configurable: true, value: originalLocation });
     });
-  });
 
-  it("should handle authentication errors", async () => {
-    const mockError = new Error("Authentication failed");
-    mockauth.mockRejectedValue(mockError);
+    it("logs in and does a single full navigation to /admin", async () => {
+      mockauth.mockResolvedValue({ message: "ok", mustChangePassword: false });
+      const { result } = renderHook(() => useLoginForm());
 
-    const { result } = renderHook(() => useLoginForm());
-    const mockFormData = { email: "test@test.com", password: "password123" };
-
-    await expect(
-      act(async () => {
+      await act(async () => {
         await result.current.onSubmit(mockFormData);
-      })
-    ).rejects.toThrow("Authentication failed");
+      });
+
+      expect(mockauth).toHaveBeenCalledWith(mockFormData);
+      expect(assign).toHaveBeenCalledTimes(1);
+      expect(assign).toHaveBeenCalledWith("/admin");
+    });
+
+    it("handles a wrong password without an unhandled rejection or navigation", async () => {
+      mockauth.mockRejectedValue(new Error("Contraseña incorrecta"));
+      const { result } = renderHook(() => useLoginForm());
+
+      await expect(
+        act(async () => {
+          await result.current.onSubmit(mockFormData);
+        })
+      ).resolves.toBeUndefined();
+      expect(assign).not.toHaveBeenCalled();
+    });
+
+    it("does not log in while the reCAPTCHA is pending", async () => {
+      vi.mocked(useRecaptcha).mockReturnValue({
+        recaptchaRef: { current: null } as any,
+        isVerified: true,
+        onChangeReCaptcha: vi.fn(),
+      });
+      const { result } = renderHook(() => useLoginForm());
+
+      await act(async () => {
+        await result.current.onSubmit(mockFormData);
+      });
+
+      expect(mockauth).not.toHaveBeenCalled();
+      expect(assign).not.toHaveBeenCalled();
+    });
   });
 
   it("should enable button when reCAPTCHA is completed", () => {

@@ -4,7 +4,7 @@ import { pageMetadata } from "@/lib/seo";
 
 export const metadata = pageMetadata({
   title: "Imágenes desde Marte",
-  description: "Galería de fotografías tomadas por los rovers de la NASA en Marte, filtrables por rover y cámara.",
+  description: "Galería de imágenes de los rovers de la NASA en Marte (Perseverance, Curiosity, Opportunity y Spirit) desde el archivo de JPL.",
   path: "/lab/mars-rover",
 });
 
@@ -17,8 +17,8 @@ export default function MarsRoverPage() {
             📸 Imágenes desde Marte
           </h1>
           <p className="text-muted-foreground text-lg max-w-2xl mx-auto">
-            Explora las fotografías tomadas por los rovers de la NASA en la superficie de Marte.
-            Elige el rover y la cámara para ver imágenes reales del planeta rojo.
+            Explora las imágenes de los rovers de la NASA en Marte, desde el archivo científico de JPL.
+            Elige un rover y busca lo que quieras ver del planeta rojo.
           </p>
         </div>
 

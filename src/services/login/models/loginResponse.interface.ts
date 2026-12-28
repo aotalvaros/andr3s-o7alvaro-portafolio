@@ -1,6 +1,4 @@
 export interface LoginResponse {
-  token: string;
-  refreshToken: string;
-  mustChangePassword?: boolean;
-  message?: string;
+  message: string;
+  mustChangePassword: boolean;
 }

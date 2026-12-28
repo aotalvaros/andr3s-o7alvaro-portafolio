@@ -3,8 +3,8 @@ import { useMaintenance } from "@/components/maintenance/hooks/useMaintenance";
 import { render, screen } from "@testing-library/react";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 
-vi.mock("@/components/nasa/AsteroidList", () => ({
-  AsteroidList: () => <div data-testid="asteroid-list">Asteroid List</div>,
+vi.mock("@/components/nasa/asteroids/AsteroidRadar", () => ({
+  AsteroidRadar: () => <div data-testid="asteroid-list">Asteroid Radar</div>,
 }));
 
 vi.mock("@/components/maintenance/hooks/useMaintenance");

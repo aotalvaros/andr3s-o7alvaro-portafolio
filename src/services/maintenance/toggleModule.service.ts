@@ -1,4 +1,4 @@
-import { httpClient } from '@/core/infrastructure/http/httpClientFactory';
+import { appHttpClient } from '@/core/infrastructure/http/httpClientFactory';
 import { ToggleModuleRequest } from "./models/toggleModuleRequest.interface";
 
 export interface ToggleModuleResponse {
@@ -8,7 +8,7 @@ export interface ToggleModuleResponse {
 }
 
 export const toggleModule = async (data: ToggleModuleRequest): Promise<ToggleModuleResponse> => {
-  return httpClient.post<ToggleModuleResponse>('/modules/toggle', data, {
+  return appHttpClient.post<ToggleModuleResponse>('/backend/modules/toggle', data, {
     showLoading: false,
   });
 }
